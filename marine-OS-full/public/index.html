@@ -1733,7 +1733,7 @@ const uvLoad=src=>new Promise((ok,no)=>{const s=document.createElement('script')
 const UVERR={file:'The proxy only works when Marine OS is served by the Ultraviolet server, not opened as a file.',sw:'This browser blocked service workers. Use HTTPS or localhost.',missing:'Proxy files were not found. Host Marine OS with the included Ultraviolet server.',swreg:'The proxy service worker could not start. Check that /sw.js and /sjsw.js exist on the server.',sjapi:'The Scramjet files on the server are a different version than this page expects. Switch the engine to Ultraviolet in Settings > Browser.'};
 const PX={name:'',label:'',enc:null,dec:null};let pxP=null,forceEng=null;
 const waitSW=reg=>{const w=reg.installing||reg.waiting;return w&&!reg.active?new Promise(r=>{w.addEventListener('statechange',()=>{if(w.state==='activated')r()});setTimeout(r,4000)}):Promise.resolve()};
-const wispURL=()=>(location.protocol==='https:'?'wss':'ws')+'://'+location.host+'/api/server';
+const wispURL=()=>(location.protocol==='https:'?'wss':'ws')+'://'+location.host+'/wisp/';
 async function setTransport(path){const c=new BareMux.BareMuxConnection('/baremux/worker.js');if((await c.getTransport())!==path)await c.setTransport(path,[{wisp:wispURL()}])}
 async function startUV(){await uvLoad('/uv/uv.bundle.js');await uvLoad('/uv/uv.config.js');await uvLoad('/baremux/index.js');
  let reg=null;for(const p of['/sw.js','/uv/sw.js']){try{reg=await navigator.serviceWorker.register(p,{scope:__uv$config.prefix});break}catch(e){}}
