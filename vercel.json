@@ -12,6 +12,10 @@
   },
   "rewrites": [
     {
+      "source": "/wisp/",
+      "destination": "/api/server?__marine_path=/wisp/"
+    },
+    {
       "source": "/wisp/:path*",
       "destination": "/api/server?__marine_path=/wisp/:path*"
     },
