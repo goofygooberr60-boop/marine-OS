@@ -659,7 +659,7 @@ dialog.modal::backdrop{background:rgba(3,14,20,.84);backdrop-filter:blur(8px)}
 </div>
 
 <!-- Browser App Window -->
-<div id="browserWindow" class="os-window absolute top-[20%] left-[20%] w-[1000px] max-w-[95vw] h-[700px] max-h-[80vh] bg-[#1a1b26]/95 backdrop-blur-xl rounded-xl border border-white/10 shadow-2xl flex flex-col overflow-hidden hidden z-30">
+<div id="browserWindow" class="os-window absolute top-[20%] left-[20%] w-[900px] max-w-[95vw] h-[620px] max-h-[82vh] bg-[#1a1b26]/95 backdrop-blur-xl rounded-xl border border-white/10 shadow-2xl flex flex-col overflow-hidden hidden z-30">
     <!-- Window Header -->
     <div class="h-11 bg-[#18181b] flex items-center justify-between px-4 select-none cursor-move shrink-0 window-header border-b border-white/5">
         <div class="flex items-center gap-2.5">
@@ -2154,7 +2154,12 @@ function updateMarineClock(){
  if(marinePrefs.clockSeconds)opts.second='2-digit';if(zone)opts.timeZone=zone;
  let time='';try{time=new Intl.DateTimeFormat(locale,opts).format(date)}catch(e){time=date.toLocaleTimeString()}
  let dateText='';if(marinePrefs.showClockDate){try{const dopt={dateStyle:marinePrefs.dateStyle||'medium'};if(zone)dopt.timeZone=zone;dateText=new Intl.DateTimeFormat(locale,dopt).format(date)}catch(e){dateText=date.toLocaleDateString()}}
- const clock=$('osClock');if(clock)clock.textContent=marinePrefs.showClock?[dateText,time].filter(Boolean).join(' '):'';
+ const clock=$('osClock');
+if(clock){
+ clock.classList.toggle('clock-has-date',!!marinePrefs.showClockDate);
+ clock.classList.toggle('clock-has-seconds',!!marinePrefs.clockSeconds);
+ clock.textContent=marinePrefs.showClock?[dateText,time].filter(Boolean).join(' '):'';
+}
  const lockOpts={hour:'numeric',minute:'2-digit',hour12:!marinePrefs.lockscreen24};if(zone)lockOpts.timeZone=zone;
  try{$('lockTime').textContent=new Intl.DateTimeFormat(locale,lockOpts).format(date)}catch(e){}
  try{$('lockDate').textContent=new Intl.DateTimeFormat(locale,{weekday:'long',month:'long',day:'numeric',timeZone:zone}).format(date)}catch(e){}
@@ -3658,5 +3663,20 @@ body.prefs-wallpaper-abyss #lockScreenBg,body.prefs-wallpaper-kelp #lockScreenBg
  if(typeof applyMarinePrefs==='function')applyMarinePrefs();
 })();
 </script>
+<style id="marine-clock-browser-fit">
+/* Keep clock digits and top-bar layout from shifting as time changes. */
+#osClock:not([hidden]){display:inline-block;box-sizing:content-box;flex:0 0 auto;width:9ch;min-width:9ch;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
+#osClock.clock-has-seconds:not(.clock-has-date){width:12ch;min-width:12ch}
+#osClock.clock-has-date{width:24ch;min-width:24ch}
+/* A normal window size by default; maximize and snapped layouts keep their own geometry. */
+#browserWindow:not(.maximized):not(.marine-snapped){width:min(900px,calc(100vw - 40px));height:min(620px,calc(100vh - 140px));max-width:calc(100vw - 24px);max-height:calc(100vh - 100px)}
+#browserWindow>div:nth-child(2){padding-top:4px;padding-bottom:4px;min-height:40px}
+#browserWindow #uvBookBar{min-height:26px;padding-top:3px;padding-bottom:3px}
+#browserWindow #uvTabs [role=tab]{min-width:78px;max-width:180px}
+@media(max-width:640px){
+ #osClock.clock-has-date{width:21ch;min-width:21ch}
+ #browserWindow:not(.maximized):not(.marine-snapped){width:calc(100vw - 20px);height:calc(100vh - 120px);max-width:calc(100vw - 20px);max-height:calc(100vh - 100px);left:10px;top:8%}
+}
+</style>
 </body>
 </html>
