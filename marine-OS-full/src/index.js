@@ -170,8 +170,10 @@ server.keepAliveTimeout = 65000;
 server.headersTimeout = 66000;
 
 server.on("upgrade", (req, socket, head) => {
+  const requestedPath = req.url;
   restoreVercelRequestPath(req);
-  console.log("Wisp WebSocket upgrade:", req.url);
+  req.url = "/wisp/"; // Wisp selects its protocol from the trailing-slash path.
+  console.log("Wisp WebSocket upgrade:", requestedPath);
   socket.setNoDelay(true);
   socket.setKeepAlive(true, 30000);
   wisp.routeRequest(req, socket, head);
