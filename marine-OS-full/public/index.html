@@ -1176,7 +1176,7 @@ dialog.modal::backdrop{background:rgba(3,14,20,.84);backdrop-filter:blur(8px)}
     <div class="flex-1 overflow-y-auto custom-scrollbar p-6 bg-[#0f172a]">
         <div class="flex gap-4 mb-6">
             <button class="store-tab-btn px-4 py-2 bg-white/10 text-white rounded-lg font-bold text-sm transition-colors active" onclick="switchStoreTab('system')">System Apps (30+)</button>
-            <button class="store-tab-btn px-4 py-2 bg-transparent text-slate-400 hover:text-white rounded-lg font-bold text-sm transition-colors" onclick="switchStoreTab('community')">Community Cloud</button>
+            <button class="store-tab-btn px-4 py-2 bg-transparent text-slate-400 hover:text-white rounded-lg font-bold text-sm transition-colors" onclick="switchStoreTab('community')">Web Apps</button>
             <div class="ml-auto relative">
                 <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-sm"></i>
                 <input type="text" id="storeSearch" class="bg-black/50 border border-white/10 rounded-lg pl-9 pr-4 py-2 text-white text-sm focus:outline-none focus:border-pink-500 transition-colors w-64" placeholder="Search apps...">
@@ -1436,7 +1436,7 @@ const TOOLS=[
  {name:'To-Do',icon:'fa-solid fa-list-check',html:'<body style="margin:0;padding:16px;background:#16161c;color:#e2e8f0;font:15px Inter,sans-serif"><form id=f style="display:flex;gap:8px"><input id=i placeholder="Add a task" style="flex:1;padding:10px;border-radius:8px;border:1px solid #333;background:#0d0d12;color:#fff"><button style="padding:10px 16px;border:0;border-radius:8px;background:#f97316;color:#fff">Add</button></form><ul id=l style="list-style:none;padding:0"></ul><p style="font-size:12px;color:#64748b">Click a task to complete it. Right-click to delete.</p><script>let t=[];try{t=JSON.parse(localStorage.getItem("marine.todo")||"[]")}catch(e){}const s=()=>{try{localStorage.setItem("marine.todo",JSON.stringify(t))}catch(e){}},r=()=>{l.innerHTML="";t.forEach((o,k)=>{const li=document.createElement("li");li.style.cssText="padding:10px;border-bottom:1px solid #222;cursor:pointer;"+(o.d?"text-decoration:line-through;opacity:.5":"");li.textContent=o.t;li.onclick=()=>{o.d=!o.d;s();r()};li.oncontextmenu=q=>{q.preventDefault();t.splice(k,1);s();r()};l.append(li)})};f.onsubmit=q=>{q.preventDefault();if(i.value.trim()){t.push({t:i.value.trim(),d:0});i.value="";s();r()}};r()<\/script></body>'}];
 const catalog=()=>$$('.launch-btn').map(b=>({name:b.dataset.title,url:b.dataset.url,icon:'fa-solid fa-gamepad',proxy:b.dataset.proxy}));
 const allItems=()=>[...APPS.map(a=>({name:a.name,icon:a.icon,run:()=>openWindow(a.id,a.name)})),
- ...TOOLS.map(t=>({name:t.name,icon:t.icon,run:()=>openGeneric(t.name,t.icon,null,t.html)})),
+ ...TOOLS.map(t=>({name:t.name,icon:t.icon,image:t.image||'',url:t.url||'',proxy:!!t.proxy,run:()=>t.proxy&&window.marineOpenTool?window.marineOpenTool(t):openGeneric(t.name,t.icon,t.url||null,t.html||null)})),
  ...catalog().map(g=>({name:g.name,icon:g.icon,run:()=>launchGame(g.name,g.url,g.proxy)}))];
 
 /* ---- windows ---- */
@@ -2583,7 +2583,7 @@ body.prefs-wallpaper-abyss #lockScreenBg,body.prefs-wallpaper-kelp #lockScreenBg
   const makeTile=(it)=>{
    const b=document.createElement('button');b.type='button';b.className='marine-app-tile flex flex-col items-center gap-2 p-2 rounded-xl hover:bg-white/10 transition-colors text-xs text-slate-200 cursor-pointer';
    b.dataset.marineKey=keyFor(it);b.title=it.name;
-   const ico=document.createElement('div');ico.className='marine-tile-icon w-11 h-11 rounded-xl flex items-center justify-center text-xl';const icon=document.createElement('i');icon.className=it.icon;ico.append(icon);
+   const ico=document.createElement('div');ico.className='marine-tile-icon w-11 h-11 rounded-xl flex items-center justify-center text-xl';if(it.image){const image=document.createElement('img');image.src=it.image;image.alt='';image.style.cssText='width:28px;height:28px;object-fit:contain';ico.append(image)}else{const icon=document.createElement('i');icon.className=it.icon;ico.append(icon)}
    const label=document.createElement('span');label.className='text-center leading-tight';label.textContent=it.name;b.append(ico,label);
    b.addEventListener('click',()=>runItem(it));return b;
   };
@@ -2591,7 +2591,7 @@ body.prefs-wallpaper-abyss #lockScreenBg,body.prefs-wallpaper-kelp #lockScreenBg
    recentBlock.replaceChildren();
    recentItems.map(itemForKey).filter(Boolean).slice(0,4).forEach(it=>{
     const b=document.createElement('button');b.dataset.marineKey=keyFor(it);b.title=it.name;
-    const ico=document.createElement('i');ico.className=it.icon;b.append(ico,document.createTextNode(it.name));
+    const ico=it.image?document.createElement('img'):document.createElement('i');if(it.image){ico.src=it.image;ico.alt='';ico.style.cssText='width:18px;height:18px;object-fit:contain'}else ico.className=it.icon;b.append(ico,document.createTextNode(it.name));
     b.addEventListener('click',()=>runItem(it));recentBlock.append(b);
    });
    recentBlock.classList.toggle('hidden',!recentBlock.children.length);
@@ -2605,7 +2605,7 @@ body.prefs-wallpaper-abyss #lockScreenBg,body.prefs-wallpaper-kelp #lockScreenBg
   };
   const renderAllApps=()=>{
    const grid=$('marineStartAllGrid');grid.replaceChildren();
-   const groups=[['Marine apps',APPS.map(a=>({name:a.name,icon:a.icon,run:()=>openWindow(a.id,a.name)}))],['Utilities',TOOLS.map(t=>({name:t.name,icon:t.icon,run:()=>openGeneric(t.name,t.icon,null,t.html)}))],['Games',catalog().map(g=>({name:g.name,icon:g.icon,run:()=>launchGame(g.name,g.url,g.proxy)}))]];
+   const groups=[['Marine apps',APPS.map(a=>({name:a.name,icon:a.icon,run:()=>openWindow(a.id,a.name)}))],['Utilities',TOOLS.map(t=>({name:t.name,icon:t.icon,image:t.image||'',run:()=>window.marineOpenTool?window.marineOpenTool(t):openGeneric(t.name,t.icon,t.url||null,t.html)}))],['Games',catalog().map(g=>({name:g.name,icon:g.icon,run:()=>launchGame(g.name,g.url,g.proxy)}))]];
    groups.forEach(pair=>{
     if(!pair[1].length)return;
     const section=document.createElement('section');section.className='marine-app-section';
@@ -2686,7 +2686,7 @@ body.prefs-wallpaper-abyss #lockScreenBg,body.prefs-wallpaper-kelp #lockScreenBg
   addMenuButton(startPins.includes(keyFor(it))?'Unpin from Start':'Pin to Start','fa-solid fa-thumbtack',()=>{
    const k=keyFor(it);startPins=startPins.includes(k)?startPins.filter(x=>x!==k):[k].concat(startPins);saveStartPins();if(window.marineStartRender)window.marineStartRender()
   });
-  addMenuButton(taskbarPins.includes(keyFor(it))?'Unpin from taskbar':'Pin to taskbar','fa-solid fa-thumbtack',()=>{
+  addMenuButton(taskbarPins.includes(keyFor(it))?'Remove from panel':'Add to panel','fa-solid fa-thumbtack',()=>{
    const k=keyFor(it);taskbarPins=taskbarPins.includes(k)?taskbarPins.filter(x=>x!==k):taskbarPins.concat(k);savePins();renderTaskbarPins()
   });
   appMenu.style.left=Math.max(8,Math.min(event.clientX,innerWidth-220))+'px';
@@ -2737,7 +2737,7 @@ body.prefs-wallpaper-abyss #lockScreenBg,body.prefs-wallpaper-kelp #lockScreenBg
    const button=document.createElement('button');button.type='button';button.title=it.name;const size=Number(marinePrefs.dockIconSize||46);button.style.width=size+'px';button.style.height=size+'px';button.style.fontSize=Math.round(size*.44)+'px';
    button.className='w-[46px] h-[46px] rounded-2xl text-white flex items-center justify-center text-xl shadow-lg hover:-translate-y-1 transition-transform cursor-pointer';
    button.style.background='linear-gradient(145deg,rgba(118,185,169,.95),rgba(31,82,84,.98))';
-   const icon=document.createElement('i');icon.className=it.icon;button.append(icon);button.addEventListener('click',()=>runItem(it));
+   if(it.image){const image=document.createElement('img');image.src=it.image;image.alt='';image.style.cssText='width:62%;height:62%;object-fit:contain';button.append(image)}else{const icon=document.createElement('i');icon.className=it.icon;button.append(icon)}button.addEventListener('click',()=>runItem(it));
    const dot=document.createElement('div');dot.className='dock-indicator w-1 h-1 bg-white/0 rounded-full mt-1.5';
    const tooltip=document.createElement('span');tooltip.className='absolute -top-12 bg-[#0b2028] text-slate-100 text-xs font-semibold px-3 py-1.5 rounded-lg opacity-0 group-hover:opacity-100 transition-opacity pointer-events-none shadow-xl border border-white/10 whitespace-nowrap z-50';tooltip.textContent=it.name;
    wrap.append(button,dot,tooltip);dynamicDock.append(wrap);
@@ -3118,7 +3118,7 @@ body.prefs-wallpaper-abyss #lockScreenBg,body.prefs-wallpaper-kelp #lockScreenBg
  if(!Array.isArray(folders))folders=[];
  const catalogItems=()=>{
   const result=(APPS||[]).map(a=>({key:'app:'+a.id,name:a.name,icon:a.icon,type:'app',id:a.id}));
-  (TOOLS||[]).forEach(t=>result.push({key:'tool:'+t.name,name:t.name,icon:t.icon,type:'tool',nameArg:t.name,html:t.html}));
+  (TOOLS||[]).forEach(t=>result.push({key:'tool:'+encodeURIComponent(t.name),name:t.name,icon:t.icon,image:t.image||'',url:t.url||'',proxy:!!t.proxy,type:'tool',nameArg:t.name,html:t.html}));
   try{catalog().forEach(g=>result.push({key:'game:'+g.name,name:g.name,icon:g.icon||g.ic||'fa-solid fa-gamepad',type:'game',url:g.url,proxy:g.proxy}))}catch(e){}
   return result;
  };
@@ -3126,7 +3126,7 @@ body.prefs-wallpaper-abyss #lockScreenBg,body.prefs-wallpaper-kelp #lockScreenBg
  function runDesktopItem(item){
   if(!item)return;
   if(item.type==='app')openWindow(item.id,item.name);
-  else if(item.type==='tool')openGeneric(item.name,item.icon,null,item.html);
+  else if(item.type==='tool'){if(window.marineOpenTool)window.marineOpenTool(item);else openGeneric(item.name,item.icon,item.url||null,item.html);}
   else if(item.type==='game')launchGame(item.name,item.url,item.proxy);
  }
  const applyPosition=(el,key)=>{

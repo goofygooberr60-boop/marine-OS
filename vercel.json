@@ -38,6 +38,10 @@
     {
       "source": "/healthz",
       "destination": "/api/server?__marine_path=/healthz"
+    },
+    {
+      "source": "/game-content/:path*",
+      "destination": "/api/game-content/:path*"
     }
   ]
 }

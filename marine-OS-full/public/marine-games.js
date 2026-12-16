@@ -1,490 +1,353 @@
 (() => {
+  'use strict';
   const root = document.getElementById('marineGameCenterRoot');
   if (!root) return;
 
-  const SERAPH_HOME = 'https://seraph.reveriestudios.online';
+  const GAME_ORIGIN = location.origin;
+  const GAME_ROOT = GAME_ORIGIN + '/game-content/';
+  const GN_SOURCE = 'https://github.com/gn-math';
+  const GN_HTML_SOURCE = 'https://github.com/gn-math/html';
   const SERAPH_SOURCE = 'https://github.com/a456pur/seraph';
-  const SERAPH_GAME_CONTENT = 'https://cdn.jsdelivr.net/gh/a456pur/seraph@main/games/';
-  const GN_MATH_SOURCE = 'https://github.com/gn-math';
-  const GN_MATH_SITE = 'https://gn-math.github.io/';
-  const ITCH_SOURCE = 'https://itch.io/games/free/tag-html5';
-  const GN_MATH_ZONES = [
-    'https://raw.githubusercontent.com/gn-math/assets/main/zones.json',
-    'https://cdn.jsdelivr.net/gh/gn-math/assets@main/zones.json'
-  ];
-  const GN_MATH_COVERS = 'https://raw.githubusercontent.com/gn-math/covers/main';
-  const GN_MATH_COVERS_FALLBACK = 'https://cdn.jsdelivr.net/gh/gn-math/covers@main';
-  const GN_MATH_HTML = 'https://raw.githubusercontent.com/gn-math/html/main';
-  const SERAPH_IMAGE_PREFIX = 'https://raw.githubusercontent.com/a456pur/seraph/main/images/thumbnails/';
-  const SERAPH_IMAGE_FALLBACK_PREFIX = 'https://cdn.jsdelivr.net/gh/a456pur/seraph@main/images/thumbnails/';
-  const SLIDE_BATCH = 36;
-  const GAME_FRAME_SANDBOX = 'allow-scripts allow-forms allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-downloads';
-  const safeText = (value) => String(value || '').trim();
-  const state = {
-    query: '', sort: 'featured', genre: 'all',
-    gnGames: [], seraphGames: [], itchGames: [],
-    gnStatus: 'loading', seraphStatus: 'loading', itchStatus: 'loading'
-  };
+  const GN_SITE = 'https://gn-math.github.io/';
+  const GN_CDN = 'https://cdn.jsdelivr.net/gh/gn-math/covers@main/';
+  const SERAPH_CDN = 'https://cdn.jsdelivr.net/gh/a456pur/seraph@main/images/thumbnails/';
+  const PAGE_SIZE = 40;
+  const FRAME_SANDBOX = 'allow-scripts allow-forms allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-downloads';
+  const safeText = value => String(value == null ? '' : value).trim();
+  const state = { section: 'all', query: '', sort: 'featured', genre: 'all', gn: [], seraph: [], gnStatus: 'loading', seraphStatus: 'loading' };
 
   const style = document.createElement('style');
-  style.textContent = `
-    #marineGameCenterRoot{color:#e8f0ed;font-family:Inter,system-ui,sans-serif;--mgc-accent:var(--pref-accent,#76b9a9);--mgc-radius:var(--pref-window-radius,14px)}
-    .mgc-shell{height:100%;display:flex;flex-direction:column;min-height:0;background:radial-gradient(ellipse at 50% -35%,color-mix(in srgb,var(--mgc-accent) 18%,transparent),transparent 60%),#07161d}
-    .mgc-top{padding:17px 20px 13px;border-bottom:1px solid rgba(174,210,203,.11);background:rgba(10,29,37,.72)}
-    .mgc-heading{display:flex;align-items:flex-start;justify-content:space-between;gap:16px;margin-bottom:14px}
-    .mgc-heading h2{font-size:21px;line-height:1.2;margin:0;font-weight:700;color:#f1f8f4;letter-spacing:-.02em}
-    .mgc-heading p{font-size:12px;color:#96afa2;margin:5px 0 0}
-    .mgc-source{font-size:11px;color:var(--mgc-accent);white-space:nowrap;text-decoration:none}
-    .mgc-source:hover{color:color-mix(in srgb,var(--mgc-accent) 70%,white);text-decoration:underline}
-    .mgc-controls{display:grid;grid-template-columns:auto minmax(130px,1fr) 130px 145px;gap:8px;align-items:center}
-    .mgc-tabs{display:flex;gap:6px}
-    .mgc-tab,.mgc-select,.mgc-search{height:38px;border:1px solid rgba(174,210,203,.16);background:#0b2028;color:#dce9e6;border-radius:var(--mgc-radius)}
-    .mgc-tab{padding:0 14px;display:flex;align-items:center;gap:8px;font-size:12px;font-weight:650;cursor:pointer;white-space:nowrap;transition:background .15s,border-color .15s,color .15s}
-    .mgc-tab:hover,.mgc-tab.active{background:color-mix(in srgb,var(--mgc-accent) 26%,#0b2028);border-color:var(--mgc-accent);color:#fff}
-    .mgc-search{display:flex;align-items:center;gap:9px;padding:0 12px;min-width:0}
-    .mgc-search i{color:var(--mgc-accent);font-size:13px}
-    .mgc-search input{width:100%;min-width:0;background:transparent;border:0;outline:0;color:#f3fbf6;font-size:12px}
-    .mgc-search input::placeholder{color:#8aa49f}
-    .mgc-select{padding:0 10px;font-size:12px;outline:none;cursor:pointer}
-    .mgc-summary{font-size:11px;color:var(--mgc-accent);margin:11px 0 0;min-height:14px}
-    .mgc-grid{flex:1;min-height:0;overflow:auto;padding:16px 20px 24px;display:grid;grid-template-columns:repeat(6,minmax(0,1fr));align-content:start;gap:13px}
-    .mgc-card{min-width:0;overflow:hidden;border-radius:var(--mgc-radius);background:#10232c;border:1px solid rgba(174,210,203,.14);cursor:pointer;transition:transform .16s,border-color .16s,box-shadow .16s;color:inherit;text-align:left;padding:0;display:flex;flex-direction:column}
-    .mgc-card:hover{transform:translateY(-3px);border-color:color-mix(in srgb,var(--mgc-accent) 72%,transparent);box-shadow:0 12px 26px rgba(0,0,0,.28)}
-    .mgc-card:focus-visible,.mgc-tab:focus-visible,.mgc-select:focus-visible,.mgc-search:focus-within{outline:2px solid var(--mgc-accent);outline-offset:2px}
-    .mgc-cover{display:block;width:100%;aspect-ratio:16/10;object-fit:cover;background:linear-gradient(135deg,#164b4a,#0b1c24);}
-    .mgc-cover-fallback{display:flex;align-items:center;justify-content:center;width:100%;aspect-ratio:16/10;background:radial-gradient(ellipse at 50% 0%,color-mix(in srgb,var(--mgc-accent) 28%,#0b1c24),#0b1c24 74%);color:var(--mgc-accent);font-size:32px}
-    .mgc-name{padding:9px 10px 10px;font-size:12px;line-height:1.25;font-weight:650;color:#e6f1ef;min-height:34px;text-transform:capitalize;overflow-wrap:anywhere}
-    .mgc-empty{grid-column:1/-1;border:1px dashed color-mix(in srgb,var(--mgc-accent) 38%,transparent);border-radius:var(--mgc-radius);padding:30px 22px;text-align:center;background:rgba(13,37,46,.68);color:#adc2c1}
-    .mgc-empty .fa-spinner{animation:mgc-spin .9s linear infinite}@keyframes mgc-spin{to{transform:rotate(360deg)}}
-    .mgc-empty i{display:block;font-size:28px;color:var(--mgc-accent);margin:0 auto 10px}
-    .mgc-empty strong{display:block;color:#e5f1ef;font-size:14px;margin-bottom:6px}
-    .mgc-empty p{font-size:12px;line-height:1.55;max-width:520px;margin:0 auto 13px}
-    .mgc-link{display:inline-flex;align-items:center;gap:7px;border:0;border-radius:var(--mgc-radius);padding:8px 12px;background:color-mix(in srgb,var(--mgc-accent) 28%,#0b2028);color:#f4fff7;text-decoration:none;font:650 12px Inter,system-ui,sans-serif;cursor:pointer}
-    .mgc-link:hover{background:color-mix(in srgb,var(--mgc-accent) 44%,#0b2028)}
-    .mgc-more{grid-column:1/-1;justify-self:center;margin:6px 0 10px;padding:10px 16px;border:1px solid color-mix(in srgb,var(--mgc-accent) 42%,transparent);border-radius:var(--mgc-radius);background:color-mix(in srgb,var(--mgc-accent) 16%,#0b2028);color:#e8f0ed;font:650 12px Inter,system-ui,sans-serif;cursor:pointer}
-    .mgc-more:hover{background:color-mix(in srgb,var(--mgc-accent) 30%,#0b2028)}
-    .mgc-notice{margin:14px 20px 0;padding:10px 12px;border:1px solid rgba(174,210,203,.14);border-radius:var(--mgc-radius);background:rgba(16,48,58,.45);color:#a6bfbc;font-size:11px;line-height:1.5}
-    .mgc-credit{padding:8px 20px;border-top:1px solid rgba(174,210,203,.1);font-size:10px;color:#8ba4a3}
-    .mgc-credit a{color:var(--mgc-accent);text-decoration:none}.mgc-credit a:hover{text-decoration:underline}
-    body.prefs-light #marineGameCenterRoot{color:#23343a}
-    body.prefs-light .mgc-shell{background:radial-gradient(ellipse at 50% -35%,color-mix(in srgb,var(--mgc-accent) 13%,transparent),transparent 60%),#eef4f3}
-    body.prefs-light .mgc-top{background:rgba(250,253,252,.88);border-color:rgba(32,66,69,.14)}
-    body.prefs-light .mgc-heading h2,body.prefs-light .mgc-name,body.prefs-light .mgc-empty strong{color:#1d3035}
-    body.prefs-light .mgc-heading p,body.prefs-light .mgc-notice,body.prefs-light .mgc-credit,body.prefs-light .mgc-empty{color:#536b6e}
-    body.prefs-light .mgc-tab,body.prefs-light .mgc-select,body.prefs-light .mgc-search{background:#f8fbfa;color:#243b40;border-color:rgba(32,66,69,.18)}
-    body.prefs-light .mgc-search input{color:#1d3035}
-    body.prefs-light .mgc-tab:hover,body.prefs-light .mgc-tab.active{background:color-mix(in srgb,var(--mgc-accent) 22%,white);color:#173b39}
-    body.prefs-light .mgc-card{background:#f9fcfb;border-color:rgba(32,66,69,.16)}
-    body.prefs-light .mgc-more{background:color-mix(in srgb,var(--mgc-accent) 18%,white);color:#1d3035}
-    body.prefs-light .mgc-notice,body.prefs-light .mgc-empty{background:rgba(255,255,255,.72)}
-    body.prefs-light .mgc-credit{border-color:rgba(32,66,69,.14)}
-    #marineGameOrigin{font-size:10px;color:#82aa92;margin-left:4px;text-decoration:none}
-    #marineGameOrigin:hover{color:#bcebd0;text-decoration:underline}
-    #marineGameOpenTab{height:40px;padding:0 13px;white-space:nowrap;border-radius:999px;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.12);color:#d6e5db;font-size:12px;font-weight:650;cursor:pointer}
-    #marineGameOpenTab:hover{background:rgba(255,255,255,.12);color:#fff}
-    #marineFullscreenExit{position:fixed;z-index:100020;top:9px;right:10px;display:none;align-items:center;gap:8px;border-radius:10px;padding:8px 11px;background:rgba(8,24,18,.94);border:1px solid rgba(153,211,177,.28);color:#eff9f1;font:600 12px Inter,system-ui,sans-serif;box-shadow:0 8px 25px rgba(0,0,0,.24);cursor:pointer;opacity:1;pointer-events:auto}
-    #marineFullscreenExit:hover{background:#174a35}
-    body.marine-app-fullscreen #osTopBar,body.marine-app-fullscreen .dock-container{display:none!important}
-    body.marine-app-fullscreen .os-window.maximized{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important;border:0!important;border-radius:0!important}
-    body.marine-app-fullscreen #marineFullscreenExit{display:flex}
-    body.marine-browser-fullscreen #browserWindow>.window-header,
-    body.marine-browser-fullscreen #browserWindow>div:nth-child(2),
-    body.marine-browser-fullscreen #browserWindow>div:nth-child(3),
-    body.marine-browser-fullscreen #browserWindow>div:nth-child(4){display:none!important}
-    body.marine-browser-fullscreen #browserWindow{position:fixed!important;inset:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important;border:0!important;border-radius:0!important;background:#000!important}
-    body.marine-browser-fullscreen #browserWindow>div:last-child{flex:1 1 auto!important;min-height:0!important}
-    .mgc-controls{grid-template-columns:minmax(180px,1fr) 170px 170px}
-    .mgc-body{flex:1;min-height:0;overflow:auto;padding:14px 20px 20px;display:flex;flex-direction:column;gap:18px;scrollbar-color:rgba(174,210,203,.3) transparent}
-    .mgc-section{min-width:0;padding:12px 13px 13px;border:1px solid rgba(174,210,203,.11);border-radius:var(--mgc-radius);background:rgba(10,29,37,.55)}
-    .mgc-section-head{display:flex;align-items:center;justify-content:space-between;gap:14px;margin:0 0 10px}
-    .mgc-section-title{min-width:0}.mgc-section-title h3{display:flex;align-items:center;gap:9px;margin:0;color:#f1f8f4;font-size:16px;font-weight:700}
-    .mgc-section-title p{margin:4px 0 0;color:#96afa2;font-size:11px}
-    .mgc-count{display:inline-flex;align-items:center;justify-content:center;min-height:23px;padding:2px 9px;border:1px solid color-mix(in srgb,var(--mgc-accent) 40%,transparent);border-radius:999px;background:color-mix(in srgb,var(--mgc-accent) 13%,transparent);color:var(--mgc-accent);font-size:11px;font-weight:700;white-space:nowrap}
-    .mgc-slider-controls{display:flex;gap:6px;flex:none}
-    .mgc-slider-control{width:34px;height:34px;display:inline-flex;align-items:center;justify-content:center;border:1px solid rgba(174,210,203,.18);border-radius:10px;background:#0b2028;color:#e8f0ed;cursor:pointer}
-    .mgc-slider-control:hover{background:color-mix(in srgb,var(--mgc-accent) 24%,#0b2028);border-color:var(--mgc-accent)}
-    .mgc-slider-control:focus-visible,.mgc-more:focus-visible{outline:2px solid var(--mgc-accent);outline-offset:2px}
-    .mgc-slider{display:flex;align-items:stretch;gap:12px;min-width:0;overflow-x:auto;overflow-y:hidden;padding:2px 2px 10px;scroll-snap-type:x mandatory;scroll-behavior:smooth;scrollbar-width:thin;scrollbar-color:rgba(174,210,203,.32) transparent}
-    .mgc-slider::-webkit-scrollbar{height:8px}.mgc-slider::-webkit-scrollbar-thumb{background:rgba(174,210,203,.28);border-radius:99px}
-    .mgc-card{flex:0 0 clamp(160px,22vw,220px);width:clamp(160px,22vw,220px);scroll-snap-align:start}
-    .mgc-more{flex:0 0 156px;min-width:156px;min-height:150px;display:flex;align-items:center;justify-content:center;gap:8px;padding:14px;white-space:normal;line-height:1.4;scroll-snap-align:start}
-    .mgc-empty{flex:1 0 100%;min-width:260px;padding:22px 16px}
-    body.prefs-light .mgc-section{background:rgba(255,255,255,.66);border-color:rgba(32,66,69,.14)}
-    body.prefs-light .mgc-section-title h3{color:#1d3035}
-    body.prefs-light .mgc-section-title p{color:#536b6e}
-    body.prefs-light .mgc-slider-control{background:#f8fbfa;color:#243b40;border-color:rgba(32,66,69,.18)}
-    @media(max-width:1050px){.mgc-controls{grid-template-columns:minmax(150px,1fr) 150px 150px}.mgc-card{flex-basis:clamp(160px,28vw,210px);width:clamp(160px,28vw,210px)}}
-    @media(max-width:680px){.mgc-top{padding:12px}.mgc-heading{margin-bottom:10px}.mgc-controls{grid-template-columns:1fr 1fr}.mgc-search{grid-column:1/-1}.mgc-body{padding:10px 12px 14px;gap:12px}.mgc-section{padding:10px}.mgc-section-head{align-items:flex-start}.mgc-section-title h3{font-size:14px}.mgc-card{flex-basis:clamp(145px,58vw,190px);width:clamp(145px,58vw,190px)}.mgc-notice{margin:10px 12px 0}.mgc-credit{padding:8px 12px}}
-  `;
+  style.textContent =
+    '#marineGameCenterRoot{height:100%;min-height:0;color:#ecf3ef;font-family:Inter,Segoe UI,system-ui,sans-serif;--mgc-accent:var(--pref-accent,#7acbb6);--mgc-radius:var(--pref-window-radius,14px)}' +
+    '.mgc-shell{height:100%;min-height:0;display:flex;flex-direction:column;background:#0b1213}' +
+    '.mgc-header{flex:none;padding:18px clamp(14px,2.5vw,28px) 15px;background:#10191a;border-bottom:1px solid rgba(207,225,218,.09)}' +
+    '.mgc-titleline{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:15px}' +
+    '.mgc-titleblock{display:flex;align-items:baseline;gap:12px;min-width:0}' +
+    '.mgc-titleblock h2{margin:0;color:#f4f6f3;font-size:26px;line-height:1.1;font-weight:650;letter-spacing:-.04em}' +
+    '.mgc-total{color:#9caeaa;font-size:12px;white-space:nowrap}' +
+    '.mgc-search{height:42px;display:flex;align-items:center;gap:10px;min-width:min(360px,42vw);max-width:440px;flex:1;padding:0 14px;border:1px solid rgba(191,211,205,.12);border-radius:12px;background:#0b1112;color:#9aaca8}' +
+    '.mgc-search:focus-within{border-color:var(--mgc-accent);box-shadow:0 0 0 3px color-mix(in srgb,var(--mgc-accent) 14%,transparent)}' +
+    '.mgc-search input{width:100%;min-width:0;border:0;outline:0;background:transparent;color:#eff5f1;font:inherit;font-size:13px}' +
+    '.mgc-search input::placeholder{color:#73837f}' +
+    '.mgc-toolbar{display:flex;align-items:center;justify-content:space-between;gap:12px}' +
+    '.mgc-tabs{display:flex;align-items:center;gap:5px;padding:4px;border:1px solid rgba(191,211,205,.1);border-radius:12px;background:#0b1112}' +
+    '.mgc-tab{height:34px;padding:0 14px;border:0;border-radius:9px;background:transparent;color:#9eafab;font:600 12px Inter,Segoe UI,system-ui,sans-serif;cursor:pointer;white-space:nowrap;transition:background .15s,color .15s}' +
+    '.mgc-tab:hover{color:#f3f7f4;background:rgba(255,255,255,.05)}.mgc-tab.active{background:color-mix(in srgb,var(--mgc-accent) 20%,#182321);color:#f4fbf7}' +
+    '.mgc-filters{display:flex;justify-content:flex-end;gap:8px;min-width:0}' +
+    '.mgc-select{height:38px;min-width:128px;padding:0 11px;border:1px solid rgba(191,211,205,.12);border-radius:10px;background:#10191a;color:#d8e3df;font:500 12px Inter,Segoe UI,system-ui,sans-serif;outline:0}' +
+    '.mgc-select:focus{border-color:var(--mgc-accent)}.mgc-select[hidden]{display:none}' +
+    '.mgc-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:16px clamp(14px,2.5vw,28px) 30px;scrollbar-color:rgba(191,211,205,.24) transparent;overscroll-behavior:contain}' +
+    '.mgc-listline{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 1px 13px;color:#91a39e;font-size:11px}' +
+    '.mgc-listline strong{color:#e4ece8;font-size:12px;font-weight:600}' +
+    '.mgc-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}' +
+    '.mgc-card{min-width:0;padding:0;overflow:hidden;display:flex;flex-direction:column;text-align:left;border:1px solid rgba(200,218,212,.09);border-radius:14px;background:#121b1c;color:inherit;cursor:pointer;transition:transform .16s,border-color .16s,box-shadow .16s}' +
+    '.mgc-card:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--mgc-accent) 60%,transparent);box-shadow:0 10px 24px rgba(0,0,0,.28)}' +
+    '.mgc-card:focus-visible,.mgc-tab:focus-visible,.mgc-more:focus-visible{outline:2px solid var(--mgc-accent);outline-offset:2px}' +
+    '.mgc-image-wrap{display:block;position:relative;aspect-ratio:1/1;width:100%;overflow:hidden;background:#182322}' +
+    '.mgc-cover{display:block;width:100%;height:100%;object-fit:cover;transition:transform .25s ease}' +
+    '.mgc-card:hover .mgc-cover{transform:scale(1.035)}' +
+    '.mgc-cover-fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#213938,#10191a);color:color-mix(in srgb,var(--mgc-accent) 70%,white);font-size:36px}' +
+    '.mgc-card-meta{min-width:0;padding:10px 11px 11px;display:flex;align-items:flex-start;justify-content:space-between;gap:8px}' +
+    '.mgc-card-copy{min-width:0}.mgc-name{display:block;overflow:hidden;color:#edf3ef;font-size:12px;line-height:1.35;font-weight:620;text-overflow:ellipsis;white-space:nowrap}' +
+    '.mgc-provider{display:block;margin-top:4px;color:#859792;font-size:10px;line-height:1.3}' +
+    '.mgc-play{flex:none;margin-top:1px;color:#91a39e;font-size:11px;transition:color .15s}.mgc-card:hover .mgc-play{color:var(--mgc-accent)}' +
+    '.mgc-empty{grid-column:1/-1;padding:38px 18px;text-align:center;border:1px dashed rgba(191,211,205,.18);border-radius:14px;background:rgba(17,29,29,.62);color:#aebcb7}' +
+    '.mgc-empty strong{display:block;margin-bottom:6px;color:#edf3ef;font-size:15px}.mgc-empty p{margin:0;font-size:12px;line-height:1.5}' +
+    '.mgc-more{grid-column:1/-1;justify-self:center;margin:10px auto 6px;padding:9px 14px;border:1px solid rgba(191,211,205,.16);border-radius:10px;background:#152020;color:#dbe5e0;font:600 12px Inter,Segoe UI,system-ui,sans-serif;cursor:pointer}' +
+    '.mgc-end{grid-column:1/-1;padding:16px 0 4px;text-align:center;color:#788984;font-size:11px}' +
+    '.mgc-credit{padding:10px 20px;border-top:1px solid rgba(207,225,218,.08);color:#788984;font-size:10px;text-align:center}' +
+    '.mgc-credit a{color:var(--mgc-accent);text-decoration:none}.mgc-credit a:hover{text-decoration:underline}' +
+    'body.prefs-light #marineGameCenterRoot{color:#253532}body.prefs-light .mgc-shell{background:#f2f5f2}body.prefs-light .mgc-header{background:#f8faf8;border-color:rgba(26,55,48,.12)}' +
+    'body.prefs-light .mgc-titleblock h2,body.prefs-light .mgc-name,body.prefs-light .mgc-listline strong{color:#243531}body.prefs-light .mgc-total,body.prefs-light .mgc-provider,body.prefs-light .mgc-listline{color:#657872}' +
+    'body.prefs-light .mgc-search,body.prefs-light .mgc-tabs,body.prefs-light .mgc-select{background:#fff;border-color:rgba(26,55,48,.14);color:#31433e}body.prefs-light .mgc-search input{color:#243531}' +
+    'body.prefs-light .mgc-card{background:#fff;border-color:rgba(26,55,48,.13)}body.prefs-light .mgc-name{color:#253532}body.prefs-light .mgc-tab{color:#5b6e68}body.prefs-light .mgc-tab.active{background:#e4f2ed;color:#17493c}' +
+    '@media(max-width:1050px){.mgc-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.mgc-toolbar{align-items:flex-start;flex-wrap:wrap}.mgc-filters{margin-left:auto;flex:1}.mgc-search{min-width:230px}}' +
+    '@media(max-width:700px){.mgc-header{padding:13px}.mgc-titleline{align-items:flex-start;flex-direction:column;gap:10px;margin-bottom:12px}.mgc-search{width:100%;max-width:none;min-width:0}.mgc-toolbar{display:grid;grid-template-columns:1fr;gap:9px}.mgc-tabs{width:max-content;max-width:100%;overflow:auto}.mgc-filters{display:grid;grid-template-columns:1fr 1fr;width:100%;margin:0}.mgc-select{min-width:0;width:100%}.mgc-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.mgc-scroll{padding:12px 13px 24px}}' +
+    '@media(max-width:440px){.mgc-titleblock h2{font-size:23px}.mgc-tab{padding:0 10px}.mgc-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.mgc-card-meta{padding:8px}.mgc-name{font-size:11px}}';
   document.head.append(style);
 
-  root.innerHTML = `
-    <div class="mgc-shell">
-      <div class="mgc-top">
-        <div class="mgc-heading"><div><h2>Game Center</h2><p>Browse GN Math and other games. Use the arrows or scroll each slider.</p></div><a class="mgc-source" href="${GN_MATH_SOURCE}" target="_blank" rel="noopener noreferrer" id="mgcSourceLink">Sources <i class="fa-solid fa-arrow-up-right-from-square"></i></a></div>
-        <div class="mgc-controls">
-          <label class="mgc-search"><i class="fa-solid fa-magnifying-glass"></i><input id="mgcSearch" type="search" placeholder="Search games…" aria-label="Search games"></label>
-          <select class="mgc-select" id="mgcSort" aria-label="Sort games"><option value="featured">Featured order</option><option value="az">Name A–Z</option><option value="za">Name Z–A</option></select>
-          <select class="mgc-select" id="mgcGenre" aria-label="Filter by category"><option value="all">All categories</option></select>
-        </div>
-        <div class="mgc-summary" id="mgcSummary" aria-live="polite">Loading game counts…</div>
-      </div>
-      <div class="mgc-notice" id="mgcNotice">Game pages are loaded from their public sources and run in the isolated player.</div>
-      <div class="mgc-body">
-        <section class="mgc-section" aria-labelledby="mgcGnHeading">
-          <div class="mgc-section-head">
-            <div class="mgc-section-title"><h3 id="mgcGnHeading">GN Math <span class="mgc-count" id="mgcGnCount">Loading…</span></h3><p id="mgcGnProgress">Loading catalog…</p></div>
-            <div class="mgc-slider-controls"><button class="mgc-slider-control" id="mgcGnPrevious" type="button" aria-label="Previous GN Math games" title="Scroll left"><i class="fa-solid fa-chevron-left"></i></button><button class="mgc-slider-control" id="mgcGnNext" type="button" aria-label="More GN Math games" title="Scroll right"><i class="fa-solid fa-chevron-right"></i></button></div>
-          </div>
-          <div class="mgc-slider" id="mgcGnSlider" role="region" aria-label="GN Math games"></div>
-        </section>
-        <section class="mgc-section" aria-labelledby="mgcOtherHeading">
-          <div class="mgc-section-head">
-            <div class="mgc-section-title"><h3 id="mgcOtherHeading">Other Games <span class="mgc-count" id="mgcOtherCount">Loading…</span></h3><p id="mgcOtherProgress">Seraph and itch.io games</p></div>
-            <div class="mgc-slider-controls"><button class="mgc-slider-control" id="mgcOtherPrevious" type="button" aria-label="Previous other games" title="Scroll left"><i class="fa-solid fa-chevron-left"></i></button><button class="mgc-slider-control" id="mgcOtherNext" type="button" aria-label="More other games" title="Scroll right"><i class="fa-solid fa-chevron-right"></i></button></div>
-          </div>
-          <div class="mgc-slider" id="mgcOtherSlider" role="region" aria-label="Other games"></div>
-        </section>
-      </div>
-      <div class="mgc-credit">Catalogs: <a href="${GN_MATH_SOURCE}" target="_blank" rel="noopener noreferrer">GN Math</a> · <a href="${SERAPH_SOURCE}" target="_blank" rel="noopener noreferrer">Seraph</a> · <a href="${ITCH_SOURCE}" target="_blank" rel="noopener noreferrer">itch.io</a></div>
-    </div>`;
+  root.innerHTML =
+    '<div class="mgc-shell">' +
+      '<header class="mgc-header">' +
+        '<div class="mgc-titleline"><div class="mgc-titleblock"><h2>Games</h2><span class="mgc-total" id="mgcTotal">Loading games…</span></div>' +
+        '<label class="mgc-search"><i class="fa-solid fa-magnifying-glass" aria-hidden="true"></i><input id="mgcSearch" type="search" placeholder="Search games…" aria-label="Search games"></label></div>' +
+        '<div class="mgc-toolbar"><div class="mgc-tabs" role="tablist" aria-label="Game collection">' +
+          '<button class="mgc-tab active" type="button" role="tab" aria-selected="true" data-section="all">All</button>' +
+          '<button class="mgc-tab" type="button" role="tab" aria-selected="false" data-section="gn">GN Math</button>' +
+          '<button class="mgc-tab" type="button" role="tab" aria-selected="false" data-section="seraph">Seraph</button>' +
+        '</div><div class="mgc-filters">' +
+          '<select class="mgc-select" id="mgcSort" aria-label="Sort games"><option value="featured">Featured</option><option value="az">Name A–Z</option><option value="za">Name Z–A</option></select>' +
+          '<select class="mgc-select" id="mgcGenre" aria-label="Filter by category"><option value="all">All categories</option></select>' +
+        '</div></div></header>' +
+      '<main class="mgc-scroll" id="mgcScroll" tabindex="0">' +
+        '<div class="mgc-listline"><strong id="mgcCollectionTitle">All games</strong><span id="mgcVisible">Loading…</span></div>' +
+        '<div class="mgc-grid" id="mgcGrid" role="region" aria-label="Games"></div>' +
+      '</main>' +
+      '<footer class="mgc-credit">Games and cover art are served from <a href="' + GN_SOURCE + '" target="_blank" rel="noopener noreferrer">GN Math</a> and <a href="' + SERAPH_SOURCE + '" target="_blank" rel="noopener noreferrer">Seraph</a>.</footer>' +
+    '</div>';
 
-  const gnSlider = root.querySelector('#mgcGnSlider');
-  const otherSlider = root.querySelector('#mgcOtherSlider');
-  const gnCount = root.querySelector('#mgcGnCount');
-  const otherCount = root.querySelector('#mgcOtherCount');
-  const gnProgress = root.querySelector('#mgcGnProgress');
-  const otherProgress = root.querySelector('#mgcOtherProgress');
-  const otherSources = root.querySelector('#mgcOtherHeading').parentElement.querySelector('p');
+  const grid = root.querySelector('#mgcGrid');
+  const scroll = root.querySelector('#mgcScroll');
   const search = root.querySelector('#mgcSearch');
   const sort = root.querySelector('#mgcSort');
   const genre = root.querySelector('#mgcGenre');
-  const summary = root.querySelector('#mgcSummary');
-  const renderVersion = { gn: 0, other: 0 };
+  const total = root.querySelector('#mgcTotal');
+  const collectionTitle = root.querySelector('#mgcCollectionTitle');
+  const visibleLabel = root.querySelector('#mgcVisible');
+  let visibleCount = PAGE_SIZE;
+  let observer = null;
+  let currentGame = null;
+  let launchVersion = 0;
 
-  function makeEmpty(container, icon, title, body, buttonText, callback) {
-    container.replaceChildren();
-    const box = document.createElement('div');
-    box.className = 'mgc-empty';
-    const glyph = document.createElement('i');
-    glyph.className = 'fa-solid ' + icon;
-    const heading = document.createElement('strong');
-    heading.textContent = title;
-    const copy = document.createElement('p');
-    copy.textContent = body;
-    box.append(glyph, heading, copy);
-    if (buttonText && typeof callback === 'function') {
-      const button = document.createElement('button');
-      button.type = 'button';
-      button.className = 'mgc-link';
-      button.textContent = buttonText;
-      button.addEventListener('click', callback);
-      box.append(button);
-    }
-    container.append(box);
+  const validPath = path => {
+    const value = safeText(path);
+    return !!value && !value.startsWith('/') && !value.includes('\\') &&
+      !/[\u0000-\u001f\u007f?#]/
+      value.split('/').every(part => part && part !== '.' && part !== '..');
+  };
+
+  function updateGenreOptions() {
+    const list = state.section === 'gn' ? state.gn : state.section === 'seraph' ? state.seraph : state.seraph;
+    const values = [...new Set(list.map(game => safeText(game.genre)).filter(Boolean))].sort((a, b) => a.localeCompare(b));
+    const selected = state.genre;
+    genre.replaceChildren(new Option('All categories', 'all'));
+    values.forEach(value => {
+      const option = document.createElement('option');
+      option.value = value;
+      option.textContent = value.replace(/-/g, ' ').replace(/\b\w/g, letter => letter.toUpperCase());
+      genre.append(option);
+    });
+    state.genre = selected === 'all' || values.includes(selected) ? selected : 'all';
+    genre.value = state.genre;
+    genre.hidden = !values.length;
   }
 
-  function cardFor(game) {
-    function fallbackCover() {
-      const fallback = document.createElement('div');
-      fallback.className = 'mgc-cover-fallback';
-      const icon = document.createElement('i');
-      icon.className = 'fa-solid fa-gamepad';
-      fallback.append(icon);
-      return fallback;
-    }
+  function makeCard(game) {
     const card = document.createElement('button');
     card.type = 'button';
     card.className = 'mgc-card';
-    card.setAttribute('aria-label', 'Open ' + game.name);
-    const image = document.createElement('img');
-    image.className = 'mgc-cover';
-    image.alt = '';
-    image.loading = 'lazy';
-    image.decoding = 'async';
-    const imageCandidates = [...new Set([game.image, game.imageFallback].filter(Boolean))];
-    let imageCandidate = 0;
-    image.addEventListener('error', () => {
-      imageCandidate += 1;
-      if (imageCandidate < imageCandidates.length) {
-        image.src = imageCandidates[imageCandidate];
-        return;
-      }
-      image.replaceWith(fallbackCover());
+    card.setAttribute('aria-label', 'Play ' + game.name);
+
+    const imageWrap = document.createElement('span');
+    imageWrap.className = 'mgc-image-wrap';
+    const cover = document.createElement('img');
+    cover.className = 'mgc-cover';
+    cover.alt = '';
+    cover.loading = 'lazy';
+    cover.decoding = 'async';
+    const choices = [...new Set([game.image, game.imageFallback].filter(Boolean))];
+    let choice = 0;
+    cover.addEventListener('error', () => {
+      choice += 1;
+      if (choice < choices.length) { cover.src = choices[choice]; return; }
+      cover.remove();
+      const fallback = document.createElement('span');
+      fallback.className = 'mgc-cover-fallback';
+      fallback.innerHTML = '<i class="fa-solid fa-gamepad" aria-hidden="true"></i>';
+      imageWrap.append(fallback);
     });
-    let cover = image;
-    if (imageCandidates.length) image.src = imageCandidates[0];
-    else cover = fallbackCover();
+    if (choices.length) { cover.src = choices[0]; imageWrap.append(cover); }
+    else {
+      const fallback = document.createElement('span');
+      fallback.className = 'mgc-cover-fallback';
+      fallback.innerHTML = '<i class="fa-solid fa-gamepad" aria-hidden="true"></i>';
+      imageWrap.append(fallback);
+    }
+
+    const meta = document.createElement('span');
+    meta.className = 'mgc-card-meta';
+    const copy = document.createElement('span');
+    copy.className = 'mgc-card-copy';
     const name = document.createElement('span');
     name.className = 'mgc-name';
     name.textContent = game.name;
-    card.append(cover, name);
+    const provider = document.createElement('span');
+    provider.className = 'mgc-provider';
+    provider.textContent = game.provider === 'gn' ? 'GN Math' : 'Seraph';
+    copy.append(name, provider);
+    const play = document.createElement('i');
+    play.className = 'mgc-play fa-solid fa-play';
+    play.setAttribute('aria-hidden', 'true');
+    meta.append(copy, play);
+    card.append(imageWrap, meta);
     card.addEventListener('click', () => openGame(game));
     return card;
   }
 
-  function otherGames() {
-    return state.seraphGames.concat(state.itchGames);
+  function activeGames() {
+    if (state.section === 'gn') return state.gn.slice();
+    if (state.section === 'seraph') return state.seraph.slice();
+    return state.gn.concat(state.seraph);
   }
 
-  function otherStatus() {
-    if (state.seraphStatus === 'ready' || state.itchStatus === 'ready') return 'ready';
-    if (state.seraphStatus === 'error' && state.itchStatus === 'error') return 'error';
-    return 'loading';
-  }
-
-  function filteredGames(sourceGames) {
-    let games = sourceGames.filter(game => {
-      const matchesQuery = !state.query || (game.name + ' ' + game.genre).toLowerCase().includes(state.query);
-      const matchesGenre = state.genre === 'all' || game.genre === state.genre;
-      return matchesQuery && matchesGenre;
+  function filteredGames() {
+    let games = activeGames().filter(game => {
+      const text = (game.name + ' ' + (game.genre || '') + ' ' + game.provider).toLowerCase();
+      return (!state.query || text.includes(state.query)) && (state.genre === 'all' || game.genre === state.genre);
     });
     if (state.sort === 'az') games.sort((a, b) => a.name.localeCompare(b.name));
     if (state.sort === 'za') games.sort((a, b) => b.name.localeCompare(a.name));
     return games;
   }
 
-  function refreshGenres() {
-    const selected = state.genre;
-    const allGames = state.gnGames.concat(otherGames());
-    const genres = [...new Set(allGames.map(game => safeText(game.genre)).filter(Boolean))].sort((a, b) => a.localeCompare(b));
-    genre.replaceChildren(new Option('All categories', 'all'));
-    genres.forEach(value => {
-      const option = document.createElement('option');
-      option.value = value;
-      option.textContent = value.replace(/-/g, ' ').replace(/\b\w/g, character => character.toUpperCase());
-      genre.append(option);
+  function updateTabs() {
+    root.querySelectorAll('[data-section]').forEach(button => {
+      const selected = button.dataset.section === state.section;
+      button.classList.toggle('active', selected);
+      button.setAttribute('aria-selected', String(selected));
     });
-    state.genre = selected === 'all' || genres.includes(selected) ? selected : 'all';
-    genre.value = state.genre;
+    collectionTitle.textContent = state.section === 'gn' ? 'GN Math' : state.section === 'seraph' ? 'Seraph' : 'All games';
   }
 
-  function renderSection(key, slider, countNode, progressNode, games, status, retry) {
-    const version = ++renderVersion[key];
-    slider.replaceChildren();
-    slider.scrollLeft = 0;
-    if (status === 'loading') {
-      countNode.textContent = 'Loading…';
-      progressNode.textContent = 'Loading catalog…';
-      makeEmpty(slider, 'fa-spinner', 'Loading games', 'Fetching game names, covers, and links.', '', null);
+  function render(reset) {
+    if (reset !== false) { visibleCount = PAGE_SIZE; scroll.scrollTop = 0; }
+    if (observer) observer.disconnect();
+    const list = filteredGames();
+    const sourceLoading = state.section === 'gn' ? state.gnStatus === 'loading'
+      : state.section === 'seraph' ? state.seraphStatus === 'loading'
+      : state.gnStatus === 'loading' || state.seraphStatus === 'loading';
+    const sourceFailed = state.section === 'gn' ? state.gnStatus === 'error'
+      : state.section === 'seraph' ? state.seraphStatus === 'error'
+      : state.gnStatus === 'error' && state.seraphStatus === 'error';
+
+    if (!list.length && sourceLoading) {
+      grid.innerHTML = '<div class="mgc-empty"><strong>Loading games</strong><p>Getting the catalog and cover art.</p></div>';
+      visibleLabel.textContent = 'Loading…';
       return;
     }
-    if (status === 'error') {
-      countNode.textContent = 'Unavailable';
-      progressNode.textContent = 'The catalog could not be loaded.';
-      makeEmpty(slider, 'fa-triangle-exclamation', 'Catalog unavailable', 'Check your connection, then retry.', 'Retry', retry);
+    if (!list.length && sourceFailed) {
+      grid.innerHTML = '<div class="mgc-empty"><strong>Catalog unavailable</strong><p>Check the connection and try again.</p></div>';
+      const retry = document.createElement('button');
+      retry.type = 'button';
+      retry.className = 'mgc-more';
+      retry.textContent = 'Retry loading games';
+      retry.addEventListener('click', loadCatalog);
+      grid.append(retry);
+      visibleLabel.textContent = 'Unavailable';
+      return;
+    }
+    if (!list.length) {
+      grid.innerHTML = '<div class="mgc-empty"><strong>No games found</strong><p>Try another search or category.</p></div>';
+      visibleLabel.textContent = '0 games';
       return;
     }
 
-    const matches = filteredGames(games);
-    const total = games.length;
-    countNode.textContent = state.query || state.genre !== 'all'
-      ? matches.length.toLocaleString() + ' of ' + total.toLocaleString() + ' games'
-      : total.toLocaleString() + ' games';
-    if (!matches.length) {
-      progressNode.textContent = 'No games match the current search or category.';
-      makeEmpty(slider, 'fa-magnifying-glass', 'No games found', 'Try a shorter search or choose another category.', 'Clear filters', () => {
-        state.query = '';
-        state.genre = 'all';
-        search.value = '';
-        genre.value = 'all';
-        render();
-      });
-      return;
+    total.textContent = activeGames().length.toLocaleString() + ' games';
+    const shown = Math.min(visibleCount, list.length);
+    visibleLabel.textContent = state.query || state.genre !== 'all'
+      ? shown.toLocaleString() + ' of ' + list.length.toLocaleString() + ' matches'
+      : list.length.toLocaleString() + ' games';
+    grid.replaceChildren();
+    const cards = document.createDocumentFragment();
+    list.slice(0, shown).forEach(game => cards.append(makeCard(game)));
+    grid.append(cards);
+    if (shown < list.length) {
+      const sentinel = document.createElement('div');
+      sentinel.className = 'mgc-end';
+      sentinel.setAttribute('role', 'status');
+      sentinel.textContent = 'Loading more games as you scroll…';
+      grid.append(sentinel);
+      if ('IntersectionObserver' in window) {
+        observer = new IntersectionObserver(entries => {
+          if (entries.some(entry => entry.isIntersecting)) {
+            visibleCount = Math.min(visibleCount + PAGE_SIZE, list.length);
+            render(false);
+          }
+        }, { root: scroll, rootMargin: '650px 0px', threshold: 0 });
+        observer.observe(sentinel);
+      } else {
+        const button = document.createElement('button');
+        button.type = 'button';
+        button.className = 'mgc-more';
+        button.textContent = 'Load more games';
+        button.addEventListener('click', () => { visibleCount += PAGE_SIZE; render(false); });
+        grid.replaceChild(button, sentinel);
+      }
+    } else {
+      const end = document.createElement('div');
+      end.className = 'mgc-end';
+      end.textContent = 'You’ve reached the end.';
+      grid.append(end);
     }
-
-    let shown = 0;
-    function appendBatch() {
-      if (version !== renderVersion[key]) return;
-      const cards = document.createDocumentFragment();
-      matches.slice(shown, shown + SLIDE_BATCH).forEach(game => cards.append(cardFor(game)));
-      shown += Math.min(SLIDE_BATCH, matches.length - shown);
-      slider.append(cards);
-      progressNode.textContent = 'Showing ' + shown.toLocaleString() + ' of ' + matches.length.toLocaleString() + ' matching games';
-      if (shown >= matches.length) return;
-      const more = document.createElement('button');
-      more.type = 'button';
-      more.className = 'mgc-more';
-      more.innerHTML = '<i class="fa-solid fa-arrow-right"></i><span>Load next ' + Math.min(SLIDE_BATCH, matches.length - shown) + ' games</span>';
-      more.addEventListener('click', () => {
-        if (version !== renderVersion[key]) return;
-        more.remove();
-        appendBatch();
-      }, { once: true });
-      slider.append(more);
-    }
-    appendBatch();
   }
 
-  function render() {
-    const combinedOther = otherGames();
-    const otherCatalogState = otherStatus();
-    if (state.gnStatus === 'error' && otherCatalogState === 'error') summary.textContent = 'Game catalogs are unavailable';
-    else {
-      const gnLabel = state.gnStatus === 'ready' ? state.gnGames.length.toLocaleString() + ' GN Math games' : state.gnStatus === 'error' ? 'GN Math unavailable' : 'GN Math loading';
-      const otherLabel = otherCatalogState === 'ready' ? combinedOther.length.toLocaleString() + ' other games' : otherCatalogState === 'error' ? 'other games unavailable' : 'other games loading';
-      summary.textContent = gnLabel + ' · ' + otherLabel;
-    }
-    renderSection('gn', gnSlider, gnCount, gnProgress, state.gnGames, state.gnStatus, loadGnCatalog);
-    const otherRetry = () => { loadSeraphCatalog(); loadItchCatalog(); };
-    renderSection('other', otherSlider, otherCount, otherProgress, combinedOther, otherCatalogState, otherRetry);
-    const sourceCount = (name, status, games) => status === 'ready' ? games.length.toLocaleString() + ' ' + name : status === 'loading' ? name + ' loading' : name + ' unavailable';
-    otherSources.textContent = sourceCount('Seraph', state.seraphStatus, state.seraphGames) + ' · ' + sourceCount('itch.io', state.itchStatus, state.itchGames);
+  function updateFilters() {
+    state.query = search.value.trim().toLowerCase();
+    state.sort = sort.value;
+    state.genre = genre.value;
+    render();
   }
 
-  function bindSliderButton(buttonId, slider, direction) {
-    root.querySelector('#' + buttonId).addEventListener('click', () => {
-      slider.scrollBy({ left: direction * Math.max(250, slider.clientWidth * 0.82), behavior: 'smooth' });
-    });
-  }
-  bindSliderButton('mgcGnPrevious', gnSlider, -1);
-  bindSliderButton('mgcGnNext', gnSlider, 1);
-  bindSliderButton('mgcOtherPrevious', otherSlider, -1);
-  bindSliderButton('mgcOtherNext', otherSlider, 1);
-  search.addEventListener('input', () => { state.query = search.value.trim().toLowerCase(); render(); });
-  sort.addEventListener('change', () => { state.sort = sort.value; render(); });
-  genre.addEventListener('change', () => { state.genre = genre.value; render(); });
+  root.querySelectorAll('[data-section]').forEach(button => button.addEventListener('click', () => {
+    state.section = button.dataset.section;
+    state.genre = 'all';
+    updateTabs();
+    updateGenreOptions();
+    render();
+  }));
+  search.addEventListener('input', updateFilters);
+  sort.addEventListener('change', updateFilters);
+  genre.addEventListener('change', updateFilters);
 
-  let openTabButton = document.getElementById('marineGameOpenTab');
-  if (!openTabButton) {
-    openTabButton = document.createElement('button');
-    openTabButton.type = 'button';
-    openTabButton.id = 'marineGameOpenTab';
-    openTabButton.innerHTML = '<i class="fa-solid fa-arrow-up-right-from-square"></i> Open in new tab';
-    document.querySelector('#gameModal .flex.items-center.gap-3')?.append(openTabButton);
-  }
-  let currentGame = null;
-  openTabButton.disabled = true;
-  openTabButton.addEventListener('click', openGameInNewTab);
-
-  function escapeAttribute(value) {
-    return String(value).replace(/&/g, '&amp;').replace(/"/g, '&quot;').replace(/</g, '&lt;');
+  function withStatus(name, url) {
+    if (name === 'GN Math') return 'GN Math';
+    return name;
   }
 
-  function withGameBase(html, url) {
-    if (/<base\b[^>]*\bhref\s*=/i.test(html)) return html;
-    const base = '<base href="' + escapeAttribute(url) + '">';
-    if (/<head\b[^>]*>/i.test(html)) return html.replace(/<head\b[^>]*>/i, match => match + base);
-    return '<!doctype html><html><head><meta charset="utf-8">' + base + '</head><body>' + html + '</body></html>';
-  }
-
-  function openGameInNewTab() {
-    if (!currentGame?.url) return;
-    if (!currentGame.documentText) {
-      window.open(currentGame.url, '_blank', 'noopener,noreferrer');
-      return;
-    }
-    const gameUrl = URL.createObjectURL(new Blob([currentGame.documentText], { type: 'text/html' }));
-    const wrapper = '<!doctype html><html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><style>html,body,iframe{width:100%;height:100%;margin:0;border:0;background:#000;overflow:hidden}</style></head><body><iframe title="' + escapeAttribute(currentGame.name) + '" src="' + escapeAttribute(gameUrl) + '" sandbox="' + GAME_FRAME_SANDBOX + '" allowfullscreen></iframe></body></html>';
-    const wrapperUrl = URL.createObjectURL(new Blob([wrapper], { type: 'text/html' }));
-    window.open(wrapperUrl, '_blank', 'noopener,noreferrer');
-    setTimeout(() => { URL.revokeObjectURL(gameUrl); URL.revokeObjectURL(wrapperUrl); }, 60 * 60 * 1000);
-  }
-
-  function setCurrentGame(game, target) {
-    currentGame = { ...game, url: target.href, documentText: '' };
+  function openGame(game) {
+    if (!game || !game.url) return;
+    const target = new URL(game.url);
+    if (target.protocol !== 'https:' || target.hostname !== new URL(GAME_ORIGIN).hostname) return;
+    currentGame = game;
+    const token = ++launchVersion;
     window.__marineCurrentGameLaunch = { title: game.name, url: target.href, proxy: false };
     const title = document.getElementById('gameModalTitle');
-    if (!title) return;
-    title.textContent = game.name;
-    const sourceLink = game.provider === 'gn-math'
-      ? 'https://github.com/gn-math/html/blob/main/' + target.pathname.slice('/gn-math/html/main/'.length)
-      : game.provider === 'seraph' ? (game.source || SERAPH_SOURCE) : target.href;
-    let origin = document.getElementById('marineGameOrigin');
-    if (!origin) {
-      origin = document.createElement('a');
-      origin.id = 'marineGameOrigin';
-      origin.target = '_blank';
-      origin.rel = 'noopener noreferrer';
-      origin.setAttribute('aria-label', 'Open the game directly at its published source');
-      title.after(origin);
+    if (title) title.textContent = game.name;
+    const origin = document.getElementById('marineGameOrigin');
+    if (origin) origin.remove();
+    const toolbar = document.querySelector('#gameModal .flex.items-center.gap-3');
+    let newTab = document.getElementById('marineGameOpenTab');
+    if (!newTab && toolbar) {
+      newTab = document.createElement('button');
+      newTab.type = 'button';
+      newTab.id = 'marineGameOpenTab';
+      newTab.className = 'px-3 py-2 rounded-lg bg-white/5 border border-white/10 text-slate-300 hover:bg-white/10 text-sm';
+      newTab.innerHTML = '<i class="fa-solid fa-arrow-up-right-from-square"></i> Open in new tab';
+      toolbar.append(newTab);
     }
-    origin.textContent = game.provider === 'itch' ? ' · ' + target.hostname : ' · source';
-    origin.href = sourceLink;
-    origin.title = game.provider === 'itch' ? 'Open the direct game address: ' + target.href : 'View the published game source';
-  }
-
-  function gameDocumentUrl(game, target) {
-    if (game.provider === 'gn-math' && target.hostname === 'raw.githubusercontent.com' && target.pathname.startsWith('/gn-math/html/main/')) return target.href;
-    if (game.provider === 'seraph' && target.hostname === 'cdn.jsdelivr.net' && target.pathname.startsWith('/gh/a456pur/seraph@main/games/')) return target.href;
-    return '';
-  }
-
-  async function openGame(game) {
-    let target;
-    try { target = new URL(game.url); } catch (_) { return; }
-    if (target.protocol !== 'https:' || (game.provider === 'seraph' && (target.hostname !== 'cdn.jsdelivr.net' || !target.pathname.startsWith('/gh/a456pur/seraph@main/games/')))) return;
-    if (game.provider === 'itch' && !(target.hostname === 'itch.io' || target.hostname.endsWith('.itch.io'))) return;
-    const sourceUrl = gameDocumentUrl(game, target);
+    if (newTab) {
+      newTab.disabled = false;
+      newTab.onclick = () => window.open(target.href, '_blank', 'noopener,noreferrer');
+      newTab.title = 'Open this game on the isolated game host';
+    }
     const frame = document.getElementById('gameModalIframe');
-    setCurrentGame(game, target);
-    openTabButton.disabled = !sourceUrl;
-    openTabButton.title = sourceUrl ? 'Open the game in a new tab' : 'Open directly at ' + target.hostname;
-    if (!sourceUrl) {
-      frame?.removeAttribute('sandbox');
-      window.launchGame(game.name, target.href, false);
-      openTabButton.disabled = false;
-      return;
-    }
-
-    const request = currentGame;
-    frame?.setAttribute('sandbox', GAME_FRAME_SANDBOX);
-    window.launchGame(game.name, target.href, false);
-    if (frame) frame.src = 'about:blank';
-    try {
-      const response = await fetch(sourceUrl, { mode: 'cors', credentials: 'omit', cache: 'no-cache', referrerPolicy: 'no-referrer' });
-      if (!response.ok) throw new Error('Game page request failed');
-      const declaredSize = Number(response.headers.get('content-length') || 0);
-      if (declaredSize > 20 * 1024 * 1024) throw new Error('Game page is too large to load here');
-      const source = await response.text();
-      if (!source || source.length > 20 * 1024 * 1024) throw new Error('Game page is empty or too large');
-      const documentText = withGameBase(source, sourceUrl);
-      if (currentGame !== request || !frame) return;
-      currentGame.documentText = documentText;
-      frame.src = target.href;
-      frame.srcdoc = documentText;
-      openTabButton.disabled = false;
-      openTabButton.title = 'Open the game in a new tab';
-    } catch (_) {
-      if (currentGame !== request || !frame) return;
-      frame.src = 'about:blank';
-      openTabButton.disabled = true;
-      openTabButton.title = 'The game source could not be loaded';
-      const loader = document.getElementById('iframeLoader');
-      const icon = loader?.querySelector('i');
-      const message = loader?.querySelector('p');
-      if (loader) loader.style.display = 'flex';
-      if (icon) icon.className = 'fa-solid fa-triangle-exclamation text-4xl mb-3 text-amber-400';
-      if (message) message.textContent = 'Could not fetch this game from its source. Check your connection and retry.';
-      const actions = document.getElementById('marineGameRecoveryActions');
-      if (actions) actions.style.display = 'flex';
-    }
+    if (!frame || token !== launchVersion) return;
+    frame.setAttribute('sandbox', FRAME_SANDBOX);
+    frame.referrerPolicy = 'no-referrer';
+    frame.removeAttribute('srcdoc');
+    if (typeof window.launchGame === 'function') window.launchGame(game.name, target.href, false);
+    else frame.src = target.href;
   }
 
-  function expandGnPath(value) {
-    return safeText(value)
-      .replace(/\{COVER_URL\}/g, GN_MATH_COVERS)
-      .replace(/\{HTML_URL\}/g, GN_MATH_HTML);
-  }
-
-  function normalizeGnGame(row) {
-    if (!row || row.id === -1 || !safeText(row.name) || !safeText(row.url) || row.url === 'local') return null;
+  function normalizeGn(row) {
+    if (!row || Number(row.id) === -1 || !safeText(row.name) || !safeText(row.url)) return null;
     try {
-      const url = new URL(expandGnPath(row.url), GN_MATH_SITE);
-      if (url.protocol !== 'https:') return null;
-      const coverValue = safeText(row.cover || '');
-      const coverPath = coverValue.replace(/^\{COVER_URL\}/, '').replace(/^\/+/, '');
-      const image = new URL(expandGnPath(coverValue), GN_MATH_COVERS + '/');
-      if (image.protocol !== 'https:') return null;
-      return {
-        id: String(row.id),
-        name: safeText(row.name),
-        genre: safeText(row.genre || row.category),
-        image: image.href,
-        imageFallback: coverPath ? new URL(coverPath, GN_MATH_COVERS_FALLBACK + '/').href : '',
-        url: url.href,
-        provider: 'gn-math'
-      };
+      const original = safeText(row.url).replace(/\{HTML_URL\}/g, 'https://raw.githubusercontent.com/gn-math/html/main')
+        .replace(/\{COVER_URL\}/g, 'https://raw.githubusercontent.com/gn-math/covers/main');
+      const url = new URL(original, GN_SITE);
+      let path = '';
+      const prefixes = [
+        'https://raw.githubusercontent.com/gn-math/html/main/',
+        'https://cdn.jsdelivr.net/gh/gn-math/html@main/',
+        'https://gn-math.github.io/html/'
+      ];
+      for (const prefix of prefixes) if (url.href.startsWith(prefix)) { path = url.href.slice(prefix.length); break; }
+      if (!validPath(path)) return null;
+      const cover = safeText(row.cover || '');
+      const coverPath = cover.replace(/^\{COVER_URL\}\/?/, '').replace(/^https:\/\/raw\.githubusercontent\.com\/gn-math\/covers\/main\//, '');
+      const image = validPath(coverPath) ? GAME_ROOT + 'gn-covers/' + coverPath : '';
+      const imageFallback = coverPath ? GN_CDN + encodeURI(coverPath) : '';
+      return { id: String(row.id), name: safeText(row.name), genre: safeText(row.genre || row.category), url: GAME_ROOT + 'gn-math/' + path, image, imageFallback, provider: 'gn', source: GN_HTML_SOURCE + '/blob/main/' + path };
     } catch (_) { return null; }
   }
 
@@ -492,26 +355,19 @@
     state.gnStatus = 'loading';
     render();
     try {
-      let rows = null;
-      let lastError = null;
-      for (const catalogUrl of GN_MATH_ZONES) {
-        try {
-          const response = await fetch(catalogUrl + '?t=' + Date.now(), { cache: 'no-store' });
-          if (!response.ok) throw new Error('Catalog request failed');
-          const result = await response.json();
-          if (!Array.isArray(result)) throw new Error('Catalog format is invalid');
-          rows = result;
-          break;
-        } catch (error) { lastError = error; }
-      }
-      if (!rows) throw lastError || new Error('GN Math catalog could not be reached');
-      state.gnGames = rows.map(normalizeGnGame).filter(Boolean);
-      if (!state.gnGames.length) throw new Error('GN Math catalog contains no playable entries');
+      const response = await fetch('/game-content/catalog/gn-math.json', { cache: 'no-store' });
+      if (!response.ok) throw new Error('GN Math catalog request failed (' + response.status + ')');
+      const rows = await response.json();
+      if (!Array.isArray(rows)) throw new Error('GN Math catalog format is invalid');
+      state.gn = rows.map(normalizeGn).filter(Boolean);
+      if (!state.gn.length) throw new Error('GN Math catalog is empty');
       state.gnStatus = 'ready';
-    } catch (_) {
-      state.gnGames = [];
+    } catch (error) {
+      state.gn = [];
       state.gnStatus = 'error';
+      console.error('[Game Center] GN Math catalog failed:', error);
     }
+    updateGenreOptions();
     render();
   }
 
@@ -520,63 +376,43 @@
     render();
     try {
       const response = await fetch('/seraph-games.json', { cache: 'no-cache' });
-      if (!response.ok) throw new Error('Catalog request failed');
+      if (!response.ok) throw new Error('Seraph catalog request failed (' + response.status + ')');
       const rows = await response.json();
-      state.seraphGames = Array.isArray(rows) ? rows.map(row => {
-        if (!row || !safeText(row.name) || !safeText(row.id) || !safeText(row.path)) return false;
-        try {
-          const path = safeText(row.path);
-          if (path.startsWith('/') || !/^[A-Za-z0-9._~/-]+$/.test(path) || !path.endsWith('/index.html') || path.split('/').some(part => !part || part === '.' || part === '..')) return false;
-          const publishedUrl = new URL(row.url, SERAPH_HOME);
-          const expectedPublishedUrl = new URL('/games/' + path, SERAPH_HOME);
-          const image = row.image ? new URL(row.image) : null;
-          if (publishedUrl.href !== expectedPublishedUrl.href || (image && (image.origin !== 'https://raw.githubusercontent.com' || !image.href.startsWith(SERAPH_IMAGE_PREFIX)))) return false;
-          const coverName = image ? image.href.slice(SERAPH_IMAGE_PREFIX.length) : '';
-          return { ...row, url: new URL(path, SERAPH_GAME_CONTENT).href, image: image ? image.href : '', imageFallback: coverName ? SERAPH_IMAGE_FALLBACK_PREFIX + coverName : '', provider: 'seraph' };
-        } catch (_) { return false; }
-      }) : [];
-      state.seraphGames = state.seraphGames.filter(Boolean);
-      if (!state.seraphGames.length) throw new Error('Seraph catalog contains no playable entries');
-      state.seraphStatus = 'ready';
-    } catch (_) {
-      state.seraphGames = [];
-      state.seraphStatus = 'error';
-    }
-    render();
-  }
-
-  async function loadItchCatalog() {
-    state.itchStatus = 'loading';
-    render();
-    try {
-      const response = await fetch('/itch-games.json', { cache: 'no-cache' });
-      if (!response.ok) throw new Error('Catalog request failed');
-      const rows = await response.json();
-      state.itchGames = Array.isArray(rows) ? rows.map(row => {
-        if (!row || !safeText(row.name) || !safeText(row.url)) return false;
-        try {
-          const url = new URL(row.url);
-          const image = row.image ? new URL(row.image) : null;
-          if (url.protocol !== 'https:' || !(url.hostname === 'itch.io' || url.hostname.endsWith('.itch.io'))) return false;
-          if (image && (image.protocol !== 'https:' || image.hostname !== 'img.itch.zone')) return false;
-          return { ...row, url: url.href, image: image ? image.href : '', provider: 'itch' };
-        } catch (_) { return false; }
+      state.seraph = Array.isArray(rows) ? rows.map(row => {
+        if (!row || !safeText(row.name) || !safeText(row.path) || !validPath(row.path)) return null;
+        if (!row.path.endsWith('/index.html')) return null;
+        const image = safeText(row.image || '');
+        const imageName = image.replace(/^https:\/\/raw\.githubusercontent\.com\/a456pur\/seraph\/main\/images\/thumbnails\//, '');
+        if (imageName && !validPath(imageName)) return null;
+        return { id: safeText(row.id || row.path), name: safeText(row.name), genre: safeText(row.genre), path: safeText(row.path),
+          url: GAME_ROOT + 'seraph/games/' + safeText(row.path),
+          image: imageName ? GAME_ROOT + 'seraph/images/thumbnails/' + imageName : '',
+          imageFallback: imageName ? SERAPH_CDN + encodeURI(imageName) : '',
+          provider: 'seraph', source: safeText(row.source) || SERAPH_SOURCE + '/tree/main/games/' + safeText(row.path).replace(/\/index\.html$/, '') };
       }).filter(Boolean) : [];
-      if (!state.itchGames.length) throw new Error('Itch catalog has no valid games');
-      state.itchStatus = 'ready';
-    } catch (_) {
-      state.itchGames = [];
-      state.itchStatus = 'error';
+      if (!state.seraph.length) throw new Error('Seraph catalog is empty');
+      state.seraphStatus = 'ready';
+    } catch (error) {
+      state.seraph = [];
+      state.seraphStatus = 'error';
+      console.error('[Game Center] Seraph catalog failed:', error);
     }
+    updateGenreOptions();
     render();
   }
 
   async function loadCatalog() {
-    await Promise.all([loadGnCatalog(), loadSeraphCatalog(), loadItchCatalog()]);
-    refreshGenres();
+    await Promise.all([loadGnCatalog(), loadSeraphCatalog()]);
+    updateGenreOptions();
     render();
   }
 
+  updateTabs();
+  updateGenreOptions();
+  render();
+  loadCatalog();
+
+  // Keep the OS Restore shortcut available when a window is maximized.
   const exitFullscreen = document.createElement('button');
   exitFullscreen.type = 'button';
   exitFullscreen.id = 'marineFullscreenExit';
@@ -609,40 +445,28 @@
     window.__marineFullscreenActiveHook = true;
   }
   window.addEventListener('resize', refreshFullscreen);
-  document.addEventListener('keydown', event => {
-    if (event.key !== 'Escape' || !document.body.classList.contains('marine-app-fullscreen')) return;
-    const current = typeof active === 'string' ? document.getElementById(active) : null;
-    if (!current || typeof window.toggleMaximize !== 'function') return;
-    event.preventDefault();
-    window.toggleMaximize(current.id);
-  });
+  window.addEventListener('focus', refreshFullscreen);
+  refreshFullscreen();
+  const socialHosts = new Set(['youtube.com','www.youtube.com','youtu.be','www.tiktok.com','tiktok.com','vm.tiktok.com','www.instagram.com','instagram.com']);
+  window.marineOpenSocialApp = async function(name, url) {
+    let target;
+    try { target = new URL(url); } catch (_) { throw new Error('Invalid app address'); }
+    if (target.protocol !== 'https:' || !socialHosts.has(target.hostname.toLowerCase())) throw new Error('Unsupported app address');
+    if (typeof proxyStart !== 'function') throw new Error('Proxy is unavailable on this host');
+    await proxyStart();
+    openWindow('browserWindow', 'Browser');
+    newTab();
+    const tab = typeof cur === 'function' ? cur() : undefined;
+    await uvGo(target.href, tab);
+    requestAnimationFrame(() => {
+      const browser = document.getElementById('browserWindow');
+      if (browser && !browser.classList.contains('maximized') && typeof toggleMaximize === 'function') toggleMaximize('browserWindow');
+      if (typeof setActive === 'function') setActive('browserWindow');
+      refreshFullscreen();
+    });
+  };
   document.addEventListener('fullscreenchange', () => {
     const button = document.getElementById('fullscreenBtn');
     if (button) button.innerHTML = document.fullscreenElement ? '<i class="fa-solid fa-compress"></i> Exit fullscreen' : '<i class="fa-solid fa-expand"></i> Fullscreen';
   });
-  const fullscreenButton = document.getElementById('fullscreenBtn');
-  if (fullscreenButton) fullscreenButton.onclick = () => {
-    const wrapper = document.getElementById('iframeWrapper');
-    if (!wrapper) return;
-    if (!document.fullscreenElement && wrapper.requestFullscreen) wrapper.requestFullscreen().catch(() => {});
-    else if (document.fullscreenElement) document.exitFullscreen?.();
-  };
-
-  const recoveryActions = document.getElementById('marineGameRecoveryActions');
-  const retryButton = recoveryActions?.querySelector('button');
-  if (retryButton) {
-    const replacement = retryButton.cloneNode(true);
-    retryButton.replaceWith(replacement);
-    replacement.addEventListener('click', () => { if (currentGame) openGame(currentGame); });
-  }
-  document.getElementById('gameModal')?.addEventListener('close', () => {
-    currentGame = null;
-    openTabButton.disabled = true;
-    document.getElementById('gameModalIframe')?.removeAttribute('sandbox');
-    document.getElementById('marineGameRecoveryActions')?.style.setProperty('display', 'none');
-  });
-
-  refreshFullscreen();
-  render();
-  loadCatalog();
 })();
