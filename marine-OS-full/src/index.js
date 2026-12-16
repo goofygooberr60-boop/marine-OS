@@ -171,11 +171,10 @@ server.headersTimeout = 66000;
 
 server.on("upgrade", (req, socket, head) => {
   restoreVercelRequestPath(req);
-  if (req.url === "/api/server" || req.url.endsWith("/wisp/")) {
-    socket.setNoDelay(true);            // send small packets immediately (lower latency)
-    socket.setKeepAlive(true, 30000);   // stop idle tunnels being dropped
-    wisp.routeRequest(req, socket, head);
-  } else socket.destroy();
+  console.log("Wisp WebSocket upgrade:", req.url);
+  socket.setNoDelay(true);
+  socket.setKeepAlive(true, 30000);
+  wisp.routeRequest(req, socket, head);
 });
 
 // One bad connection should never take the whole server down.
