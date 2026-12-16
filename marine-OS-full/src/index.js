@@ -171,7 +171,7 @@ server.headersTimeout = 66000;
 
 server.on("upgrade", (req, socket, head) => {
   restoreVercelRequestPath(req);
-  if (req.url.endsWith("/wisp/")) {
+  if (req.url === "/api/server" || req.url.endsWith("/wisp/")) {
     socket.setNoDelay(true);            // send small packets immediately (lower latency)
     socket.setKeepAlive(true, 30000);   // stop idle tunnels being dropped
     wisp.routeRequest(req, socket, head);
