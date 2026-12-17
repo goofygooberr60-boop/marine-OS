@@ -41,7 +41,7 @@
     },
     {
       "source": "/game-content/:path*",
-      "destination": "/api/game-content/:path*"
+      "destination": "/api/game-content?path=:path*"
     }
   ]
 }

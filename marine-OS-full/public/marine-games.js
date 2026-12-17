@@ -64,6 +64,23 @@
     '@media(max-width:1050px){.mgc-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.mgc-toolbar{align-items:flex-start;flex-wrap:wrap}.mgc-filters{margin-left:auto;flex:1}.mgc-search{min-width:230px}}' +
     '@media(max-width:700px){.mgc-header{padding:13px}.mgc-titleline{align-items:flex-start;flex-direction:column;gap:10px;margin-bottom:12px}.mgc-search{width:100%;max-width:none;min-width:0}.mgc-toolbar{display:grid;grid-template-columns:1fr;gap:9px}.mgc-tabs{width:max-content;max-width:100%;overflow:auto}.mgc-filters{display:grid;grid-template-columns:1fr 1fr;width:100%;margin:0}.mgc-select{min-width:0;width:100%}.mgc-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.mgc-scroll{padding:12px 13px 24px}}' +
     '@media(max-width:440px){.mgc-titleblock h2{font-size:23px}.mgc-tab{padding:0 10px}.mgc-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.mgc-card-meta{padding:8px}.mgc-name{font-size:11px}}';
+  style.textContent += `
+    body.marine-app-fullscreen #osTopBar,
+    body.marine-app-fullscreen .dock-container,
+    body.marine-app-fullscreen #desktop-icons,
+    body.marine-app-fullscreen #startMenu,
+    body.marine-app-fullscreen #marineFullscreenExit{display:none!important}
+    body.marine-app-fullscreen .os-window.maximized:not(.hidden),
+    body.marine-app-fullscreen .os-window[data-marine-snap="max"]:not(.hidden){position:fixed!important;inset:0!important;top:0!important;left:0!important;width:100vw!important;height:100vh!important;height:100dvh!important;max-width:none!important;max-height:none!important;border:0!important;border-radius:0!important}
+    body.marine-app-fullscreen .os-window.maximized:not(.hidden)>.window-header,
+    body.marine-app-fullscreen .os-window[data-marine-snap="max"]:not(.hidden)>.window-header{position:absolute!important;top:0!important;left:0!important;right:0!important;z-index:100050!important;transform:translateY(-110%)!important;opacity:0!important;pointer-events:none!important;transition:transform .18s ease,opacity .18s ease!important}
+    body.marine-app-fullscreen.marine-fullscreen-controls .os-window.maximized:not(.hidden)>.window-header,
+    body.marine-app-fullscreen.marine-fullscreen-controls .os-window[data-marine-snap="max"]:not(.hidden)>.window-header{transform:translateY(0)!important;opacity:1!important;pointer-events:auto!important}
+    body.marine-browser-fullscreen #browserWindow>div:nth-child(2),
+    body.marine-browser-fullscreen #browserWindow>div:nth-child(3),
+    body.marine-browser-fullscreen #browserWindow>div:nth-child(4){display:none!important}
+    body.marine-browser-fullscreen #browserWindow>div:last-child{flex:1 1 auto!important;min-height:0!important}
+  `;
   document.head.append(style);
 
   root.innerHTML =
@@ -102,7 +119,7 @@
   const validPath = path => {
     const value = safeText(path);
     return !!value && !value.startsWith('/') && !value.includes('\\') &&
-      !/[\u0000-\u001f\u007f?#]/
+      !/[\u0000-\u001f\u007f?#]/.test(value) &&
       value.split('/').every(part => part && part !== '.' && part !== '..');
   };
 
@@ -424,6 +441,7 @@
   });
   document.body.append(exitFullscreen);
 
+  let fullscreenHideTimer = 0;
   function refreshFullscreen() {
     const current = typeof active === 'string' ? document.getElementById(active) : null;
     const isFullscreen = !!current && !current.classList.contains('hidden') && (current.classList.contains('maximized') || current.dataset.marineSnap === 'max');
@@ -432,7 +450,22 @@
     exitFullscreen.hidden = !isFullscreen;
     exitFullscreen.style.opacity = isFullscreen ? '1' : '0';
     exitFullscreen.style.pointerEvents = isFullscreen ? 'auto' : 'none';
+    if (!isFullscreen) { clearTimeout(fullscreenHideTimer); document.body.classList.remove('marine-fullscreen-controls'); }
   }
+  function trackFullscreenPointer(event) {
+    if (!document.body.classList.contains('marine-app-fullscreen')) return;
+    const current = typeof active === 'string' ? document.getElementById(active) : null;
+    const header = current && current.querySelector(':scope > .window-header');
+    if (event.clientY <= 18 || (header && header.contains(event.target))) {
+      clearTimeout(fullscreenHideTimer);
+      document.body.classList.add('marine-fullscreen-controls');
+    } else {
+      clearTimeout(fullscreenHideTimer);
+      fullscreenHideTimer = setTimeout(() => document.body.classList.remove('marine-fullscreen-controls'), 220);
+    }
+  }
+  document.addEventListener('mousemove', trackFullscreenPointer, { passive: true });
+  document.addEventListener('pointerdown', trackFullscreenPointer, { passive: true });
   const windowObserver = new MutationObserver(refreshFullscreen);
   windowObserver.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'data-marine-snap'] });
   if (typeof setActive === 'function' && !window.__marineFullscreenActiveHook) {
