@@ -11,7 +11,7 @@
   const GN_SITE = 'https://gn-math.github.io/';
   const GN_CDN = 'https://cdn.jsdelivr.net/gh/gn-math/covers@main/';
   const SERAPH_CDN = 'https://cdn.jsdelivr.net/gh/a456pur/seraph@main/images/thumbnails/';
-  const PAGE_SIZE = 24;
+  const VIRTUAL_OVERSCAN_ROWS = 4;
   const FRAME_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-downloads';
   const safeText = value => String(value == null ? '' : value).trim();
   const state = { section: 'all', query: '', sort: 'featured', genre: 'all', gn: [], seraph: [], gnStatus: 'idle', seraphStatus: 'idle' };
@@ -40,6 +40,7 @@
     '.mgc-listline{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 1px 13px;color:#91a39e;font-size:11px}' +
     '.mgc-listline strong{color:#e4ece8;font-size:12px;font-weight:600}' +
     '.mgc-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}' +
+    '.mgc-virtual-spacer{grid-column:1/-1;width:100%;min-height:0;pointer-events:none;visibility:hidden}' +
     '.mgc-card{min-width:0;padding:0;overflow:hidden;display:flex;flex-direction:column;text-align:left;border:1px solid rgba(200,218,212,.09);border-radius:14px;background:#121b1c;color:inherit;cursor:pointer;transition:transform .16s,border-color .16s,box-shadow .16s}' +
     '.mgc-card:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--mgc-accent) 60%,transparent);box-shadow:0 10px 24px rgba(0,0,0,.28)}' +
     '.mgc-card:focus-visible,.mgc-tab:focus-visible,.mgc-more:focus-visible{outline:2px solid var(--mgc-accent);outline-offset:2px}' +
@@ -111,11 +112,14 @@
   const total = root.querySelector('#mgcTotal');
   const collectionTitle = root.querySelector('#mgcCollectionTitle');
   const visibleLabel = root.querySelector('#mgcVisible');
-  let visibleCount = PAGE_SIZE;
-  let observer = null;
   let currentGame = null;
   let launchVersion = 0;
   let catalogLoadPromise = null;
+  let catalogRevision = 0;
+  let filterCacheKey = '';
+  let filterCache = [];
+  let renderedRangeKey = '';
+  let renderFrame = 0;
 
   const validPath = path => {
     const value = safeText(path);
@@ -199,13 +203,18 @@
   }
 
   function filteredGames() {
+    const key = [catalogRevision, state.section, state.query, state.genre, state.sort,
+      state.gn.length, state.seraph.length].join('|');
+    if (key === filterCacheKey) return filterCache;
     let games = activeGames().filter(game => {
       const text = (game.name + ' ' + (game.genre || '') + ' ' + game.provider).toLowerCase();
       return (!state.query || text.includes(state.query)) && (state.genre === 'all' || game.genre === state.genre);
     });
     if (state.sort === 'az') games.sort((a, b) => a.name.localeCompare(b.name));
     if (state.sort === 'za') games.sort((a, b) => b.name.localeCompare(a.name));
-    return games;
+    filterCacheKey = key;
+    filterCache = games;
+    return filterCache;
   }
 
   function updateTabs() {
@@ -218,8 +227,10 @@
   }
 
   function render(reset) {
-    if (reset !== false) { visibleCount = PAGE_SIZE; scroll.scrollTop = 0; }
-    if (observer) observer.disconnect();
+    if (reset !== false) {
+      scroll.scrollTop = 0;
+      renderedRangeKey = '';
+    }
     const list = filteredGames();
     const sourceIdle = state.gnStatus === 'idle' && state.seraphStatus === 'idle';
     const sourceLoading = state.section === 'gn' ? state.gnStatus === 'loading'
@@ -232,11 +243,13 @@
     if (!list.length && sourceIdle) {
       grid.innerHTML = '<div class="mgc-empty"><strong>Ready when you are</strong><p>Game catalogs load when Games Center opens.</p></div>';
       visibleLabel.textContent = 'Ready';
+      renderedRangeKey = '';
       return;
     }
     if (!list.length && sourceLoading) {
       grid.innerHTML = '<div class="mgc-empty"><strong>Loading games</strong><p>Getting the catalog and cover art.</p></div>';
       visibleLabel.textContent = 'Loading…';
+      renderedRangeKey = '';
       return;
     }
     if (!list.length && sourceFailed) {
@@ -248,52 +261,73 @@
       retry.addEventListener('click', retryCatalog);
       grid.append(retry);
       visibleLabel.textContent = 'Unavailable';
+      renderedRangeKey = '';
       return;
     }
     if (!list.length) {
       grid.innerHTML = '<div class="mgc-empty"><strong>No games found</strong><p>Try another search or category.</p></div>';
       visibleLabel.textContent = '0 games';
+      renderedRangeKey = '';
       return;
     }
 
     total.textContent = activeGames().length.toLocaleString() + ' games';
-    const shown = Math.min(visibleCount, list.length);
+    const columns = Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(/\s+/).filter(Boolean).length);
+    const rowGap = parseFloat(getComputedStyle(grid).rowGap) || 0;
+    const sample = grid.querySelector('.mgc-card');
+    const cardHeight = sample ? sample.offsetHeight : Math.ceil(grid.clientWidth / columns) + 58;
+    const rowPitch = Math.max(1, cardHeight + rowGap);
+    const gridTop = grid.getBoundingClientRect().top - scroll.getBoundingClientRect().top + scroll.scrollTop;
+    const viewportTop = Math.max(0, scroll.scrollTop - gridTop);
+    const viewportBottom = Math.max(viewportTop, scroll.scrollTop + scroll.clientHeight - gridTop);
+    const totalRows = Math.ceil(list.length / columns);
+    const firstRow = Math.max(0, Math.floor(viewportTop / rowPitch) - VIRTUAL_OVERSCAN_ROWS);
+    const lastRow = Math.min(totalRows, Math.ceil(viewportBottom / rowPitch) + VIRTUAL_OVERSCAN_ROWS);
+    const startIndex = Math.min(list.length, firstRow * columns);
+    const endIndex = Math.min(list.length, lastRow * columns);
+    const rangeKey = [catalogRevision, state.section, state.query, state.sort, state.genre,
+      state.gn.length, state.seraph.length, columns, startIndex, endIndex].join('|');
+    if (reset === false && rangeKey === renderedRangeKey) return;
+    renderedRangeKey = rangeKey;
+
     visibleLabel.textContent = state.query || state.genre !== 'all'
-      ? shown.toLocaleString() + ' of ' + list.length.toLocaleString() + ' matches'
+      ? list.length.toLocaleString() + ' matches'
       : list.length.toLocaleString() + ' games';
     grid.replaceChildren();
+    const spacer = (rows, position) => {
+      if (rows <= 0) return null;
+      const item = document.createElement('div');
+      item.className = 'mgc-virtual-spacer';
+      item.setAttribute('aria-hidden', 'true');
+      item.style.height = Math.max(0, rows * rowPitch - rowGap) + 'px';
+      item.dataset.position = position;
+      return item;
+    };
+    const topSpacer = spacer(firstRow, 'top');
+    if (topSpacer) grid.append(topSpacer);
     const cards = document.createDocumentFragment();
-    list.slice(0, shown).forEach(game => cards.append(makeCard(game)));
+    list.slice(startIndex, endIndex).forEach(game => cards.append(makeCard(game)));
     grid.append(cards);
-    if (shown < list.length) {
-      const sentinel = document.createElement('div');
-      sentinel.className = 'mgc-end';
-      sentinel.setAttribute('role', 'status');
-      sentinel.textContent = 'Loading more games as you scroll…';
-      grid.append(sentinel);
-      if ('IntersectionObserver' in window) {
-        observer = new IntersectionObserver(entries => {
-          if (entries.some(entry => entry.isIntersecting)) {
-            visibleCount = Math.min(visibleCount + PAGE_SIZE, list.length);
-            render(false);
-          }
-        }, { root: scroll, rootMargin: '650px 0px', threshold: 0 });
-        observer.observe(sentinel);
-      } else {
-        const button = document.createElement('button');
-        button.type = 'button';
-        button.className = 'mgc-more';
-        button.textContent = 'Load more games';
-        button.addEventListener('click', () => { visibleCount += PAGE_SIZE; render(false); });
-        grid.replaceChild(button, sentinel);
-      }
-    } else {
+    const bottomSpacer = spacer(totalRows - lastRow, 'bottom');
+    if (bottomSpacer) grid.append(bottomSpacer);
+    if (lastRow >= totalRows) {
       const end = document.createElement('div');
       end.className = 'mgc-end';
       end.textContent = 'You’ve reached the end.';
       grid.append(end);
     }
   }
+
+  function scheduleVirtualRender() {
+    if (renderFrame) return;
+    renderFrame = requestAnimationFrame(() => {
+      renderFrame = 0;
+      render(false);
+    });
+  }
+
+  scroll.addEventListener('scroll', scheduleVirtualRender, { passive: true });
+  window.addEventListener('resize', scheduleVirtualRender, { passive: true });
 
   function updateFilters() {
     state.query = search.value.trim().toLowerCase();
@@ -428,6 +462,9 @@
 
   function loadCatalog() {
     if (catalogLoadPromise) return catalogLoadPromise;
+    catalogRevision += 1;
+    filterCacheKey = '';
+    renderedRangeKey = '';
     catalogLoadPromise = Promise.all([loadGnCatalog(), loadSeraphCatalog()]).then(() => {
       updateGenreOptions();
       render();
