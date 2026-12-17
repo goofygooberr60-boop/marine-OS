@@ -1470,13 +1470,16 @@ $$('.os-window').forEach(w=>{w.addEventListener('pointerdown',()=>focusWin(w.id)
 /* ---- generic app window / games ---- */
 function openGeneric(name,icon,url,html){$('genericAppTitle').textContent=name;$('genericAppIcon').className=icon+' text-white text-lg';
  const f=$('genericAppIframe');f.removeAttribute('src');f.removeAttribute('srcdoc');if(html)f.srcdoc=html;else f.src=url;openWindow('genericAppWindow',name)}
-const gm=$('gameModal'),gf=$('gameModalIframe');let gameLoadId=0;
+const gm=$('gameModal'),gf=$('gameModalIframe');let gameLoadId=0,gameLoadTimer=0;
 async function launchGame(title,url,proxy){
  const id=++gameLoadId,loader=$('iframeLoader'),icon=loader.querySelector('i'),message=loader.querySelector('p');
+ clearTimeout(gameLoadTimer);
  $('gameModalTitle').textContent=title;loader.style.display='flex';
  icon.className='fa-solid fa-circle-notch fa-spin text-5xl mb-4 text-slate-700';
  message.textContent='Loading...';
- gf.onload=()=>{if(id===gameLoadId)loader.style.display='none'};
+ gf.onload=()=>{if(id===gameLoadId){clearTimeout(gameLoadTimer);loader.style.display='none'}};
+ gf.onerror=()=>{if(id!==gameLoadId)return;clearTimeout(gameLoadTimer);icon.className='fa-solid fa-triangle-exclamation text-5xl mb-4 text-amber-500';message.textContent='Could not load this game. Try Open in new tab or Refresh.'};
+ gameLoadTimer=setTimeout(()=>{if(id!==gameLoadId||loader.style.display==='none')return;icon.className='fa-solid fa-hourglass-half text-5xl mb-4 text-amber-400';message.textContent='Still waiting for this game. Try Open in new tab or Refresh.'},15000);
  gm.showModal();hideStart();
  if(!proxy){gf.src=url;return}
  try{
@@ -1486,12 +1489,13 @@ async function launchGame(title,url,proxy){
   if(autoFallback)setTimeout(()=>{if(id===gameLoadId&&loader.style.display!=='none'){forceEng='uv';pxP=null;PX.enc=null;launchGame(title,url,true)}},20000);
  }catch(e){
   if(id!==gameLoadId)return;
+  clearTimeout(gameLoadTimer);
   icon.className='fa-solid fa-triangle-exclamation text-5xl mb-4 text-amber-500';
   message.textContent='This app could not load. Check your connection and try again.';
  }
 }
 $$('.launch-btn').forEach(b=>b.addEventListener('click',()=>launchGame(b.dataset.title,b.dataset.url,b.dataset.proxy)));
-$('closeModalBtn').onclick=()=>{gm.close();gf.src='about:blank'};
+$('closeModalBtn').onclick=()=>{clearTimeout(gameLoadTimer);gameLoadId++;gm.close();gf.src='about:blank'};
 $('refreshIframeBtn').onclick=()=>{const s=gf.src;gf.src='about:blank';setTimeout(()=>gf.src=s,50)};
 $('fullscreenBtn').onclick=()=>{const w=$('iframeWrapper');document.fullscreenElement?document.exitFullscreen():w.requestFullscreen&&w.requestFullscreen()};
 
@@ -3657,7 +3661,7 @@ body.prefs-wallpaper-abyss #lockScreenBg,body.prefs-wallpaper-kelp #lockScreenBg
 </script>
 <script defer src="/marine-enhancements.js"></script>
 <script defer src="/marine-suite.js"></script>
-<script defer src="/marine-games.js?v=20261028-2"></script>
+<script defer src="/marine-games.js?v=20261216-1"></script>
 <style id="marine-clock-browser-fit">
 /* Keep clock digits and top-bar layout from shifting as time changes. */
 #osClock:not([hidden]){display:inline-block;box-sizing:content-box;flex:0 0 auto;width:9ch;min-width:9ch;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
