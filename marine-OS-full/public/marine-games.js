@@ -14,7 +14,7 @@
   const PAGE_SIZE = 24;
   const FRAME_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-downloads';
   const safeText = value => String(value == null ? '' : value).trim();
-  const state = { section: 'all', query: '', sort: 'featured', genre: 'all', gn: [], seraph: [], gnStatus: 'loading', seraphStatus: 'loading' };
+  const state = { section: 'all', query: '', sort: 'featured', genre: 'all', gn: [], seraph: [], gnStatus: 'idle', seraphStatus: 'idle' };
 
   const style = document.createElement('style');
   style.textContent =
@@ -115,6 +115,7 @@
   let observer = null;
   let currentGame = null;
   let launchVersion = 0;
+  let catalogLoadPromise = null;
 
   const validPath = path => {
     const value = safeText(path);
@@ -220,6 +221,7 @@
     if (reset !== false) { visibleCount = PAGE_SIZE; scroll.scrollTop = 0; }
     if (observer) observer.disconnect();
     const list = filteredGames();
+    const sourceIdle = state.gnStatus === 'idle' && state.seraphStatus === 'idle';
     const sourceLoading = state.section === 'gn' ? state.gnStatus === 'loading'
       : state.section === 'seraph' ? state.seraphStatus === 'loading'
       : state.gnStatus === 'loading' || state.seraphStatus === 'loading';
@@ -227,6 +229,11 @@
       : state.section === 'seraph' ? state.seraphStatus === 'error'
       : state.gnStatus === 'error' && state.seraphStatus === 'error';
 
+    if (!list.length && sourceIdle) {
+      grid.innerHTML = '<div class="mgc-empty"><strong>Ready when you are</strong><p>Game catalogs load when Games Center opens.</p></div>';
+      visibleLabel.textContent = 'Ready';
+      return;
+    }
     if (!list.length && sourceLoading) {
       grid.innerHTML = '<div class="mgc-empty"><strong>Loading games</strong><p>Getting the catalog and cover art.</p></div>';
       visibleLabel.textContent = 'Loading…';
@@ -238,7 +245,7 @@
       retry.type = 'button';
       retry.className = 'mgc-more';
       retry.textContent = 'Retry loading games';
-      retry.addEventListener('click', loadCatalog);
+      retry.addEventListener('click', retryCatalog);
       grid.append(retry);
       visibleLabel.textContent = 'Unavailable';
       return;
@@ -419,16 +426,40 @@
     render();
   }
 
-  async function loadCatalog() {
-    await Promise.all([loadGnCatalog(), loadSeraphCatalog()]);
-    updateGenreOptions();
-    render();
+  function loadCatalog() {
+    if (catalogLoadPromise) return catalogLoadPromise;
+    catalogLoadPromise = Promise.all([loadGnCatalog(), loadSeraphCatalog()]).then(() => {
+      updateGenreOptions();
+      render();
+    });
+    return catalogLoadPromise;
+  }
+
+  function retryCatalog() {
+    catalogLoadPromise = null;
+    state.gnStatus = 'idle';
+    state.seraphStatus = 'idle';
+    loadCatalog();
   }
 
   updateTabs();
   updateGenreOptions();
   render();
-  loadCatalog();
+
+  // Fetch catalogs only after the player opens Games Center, keeping desktop startup light.
+  const gameWindow = document.getElementById('gamingWindow');
+  if (gameWindow) {
+    const startWhenVisible = () => {
+      if (gameWindow.classList.contains('hidden')) return;
+      loadCatalog();
+      openObserver.disconnect();
+    };
+    const openObserver = new MutationObserver(startWhenVisible);
+    openObserver.observe(gameWindow, { attributes: true, attributeFilter: ['class'] });
+    startWhenVisible();
+  } else {
+    loadCatalog();
+  }
 
   // Keep the OS Restore shortcut available when a window is maximized.
   const exitFullscreen = document.createElement('button');
