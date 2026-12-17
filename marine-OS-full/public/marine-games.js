@@ -11,7 +11,7 @@
   const GN_SITE = 'https://gn-math.github.io/';
   const GN_CDN = 'https://cdn.jsdelivr.net/gh/gn-math/covers@main/';
   const SERAPH_CDN = 'https://cdn.jsdelivr.net/gh/a456pur/seraph@main/images/thumbnails/';
-  const PAGE_SIZE = 40;
+  const PAGE_SIZE = 24;
   const FRAME_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-downloads';
   const safeText = value => String(value == null ? '' : value).trim();
   const state = { section: 'all', query: '', sort: 'featured', genre: 'all', gn: [], seraph: [], gnStatus: 'loading', seraphStatus: 'loading' };
@@ -302,7 +302,8 @@
     updateGenreOptions();
     render();
   }));
-  search.addEventListener('input', updateFilters);
+  let searchDebounce = 0;
+  search.addEventListener('input', () => { clearTimeout(searchDebounce); searchDebounce = setTimeout(updateFilters, 90); });
   sort.addEventListener('change', updateFilters);
   genre.addEventListener('change', updateFilters);
 
