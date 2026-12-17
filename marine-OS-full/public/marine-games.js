@@ -3,7 +3,7 @@
   const root = document.getElementById('marineGameCenterRoot');
   if (!root) return;
 
-  const GAME_ORIGIN = location.origin;
+  const GAME_ORIGIN = 'https://marine-os-main-git-main-limsgames.vercel.app';
   const GAME_ROOT = GAME_ORIGIN + '/game-content/';
   const GN_SOURCE = 'https://github.com/gn-math';
   const GN_HTML_SOURCE = 'https://github.com/gn-math/html';
@@ -12,7 +12,7 @@
   const GN_CDN = 'https://cdn.jsdelivr.net/gh/gn-math/covers@main/';
   const SERAPH_CDN = 'https://cdn.jsdelivr.net/gh/a456pur/seraph@main/images/thumbnails/';
   const PAGE_SIZE = 40;
-  const FRAME_SANDBOX = 'allow-scripts allow-forms allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-downloads';
+  const FRAME_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-downloads';
   const safeText = value => String(value == null ? '' : value).trim();
   const state = { section: 'all', query: '', sort: 'featured', genre: 'all', gn: [], seraph: [], gnStatus: 'loading', seraphStatus: 'loading' };
 
