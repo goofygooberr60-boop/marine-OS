@@ -90,7 +90,19 @@ body.reduce-transparency .os-window,body.reduce-transparency #startMenu,body.red
 #lockScreenBg,#lockScreenOverlay{position:absolute;inset:0;pointer-events:none}
 #lockScreenCapture{position:absolute;inset:0;z-index:20;display:flex;align-items:flex-end;justify-content:center;padding:0 16px 11vh;color:white;cursor:pointer;background:transparent;border:0}
 #lockScreenCapture span{font-size:14px;letter-spacing:.015em;text-shadow:0 1px 6px #000}
-#lockScreen[hidden],#osTopBar [data-menu-panel][hidden]{display:none!important}
+.win-spinner{position:relative;width:48px;height:48px}
+.win-spinner .circle{position:absolute;inset:0;animation:wspin 2.6s cubic-bezier(.4,.1,.6,.9) infinite;opacity:0}
+.win-spinner .circle:after{content:'';position:absolute;top:0;left:50%;width:7px;height:7px;margin-left:-3px;border-radius:50%;background:#fff}
+.win-spinner .circle:nth-child(2){animation-delay:.15s}.win-spinner .circle:nth-child(3){animation-delay:.3s}
+.win-spinner .circle:nth-child(4){animation-delay:.45s}.win-spinner .circle:nth-child(5){animation-delay:.6s}
+@keyframes wspin{0%{transform:rotate(0);opacity:1}70%{transform:rotate(360deg);opacity:1}100%{transform:rotate(380deg);opacity:0}}
+
+#lockScreen.is-unlocking #lockStateDefault,#lockScreen.is-unlocking #lockScreenCapture span{opacity:0;transition:opacity .14s}
+#lockScreen.is-unlocking #lockScreenBg{transform:scale(1.03);filter:blur(8px)}
+#lockScreen.is-unlocking #lockScreenOverlay{background:rgba(0,0,0,.32)}
+#lockStateLoading{position:absolute;top:50%;left:50%;transform:translate(-50%,-50%);display:flex;flex-direction:column;align-items:center;color:#fff;z-index:10}
+#lockStateLoading .win-spinner{margin-bottom:18px}
+#lockStateLoading[hidden],#lockScreen[hidden],#osTopBar [data-menu-panel][hidden]{display:none!important}
 .osk-key{min-width:0;height:var(--osk,44px);border-radius:10px;background:rgba(255,255,255,.08);color:#fff;font-weight:600;font-size:calc(var(--osk,44px)*.36);border:1px solid rgba(255,255,255,.08);cursor:pointer;transition:background .1s}
 .osk-key:hover{background:rgba(255,255,255,.16)}.osk-key:active{background:rgb(var(--blue-600))}.osk-key.on{background:rgb(var(--blue-600));border-color:rgb(var(--blue-400))}
 body.focusring :focus-visible,body.hc :focus-visible{outline:3px solid rgb(var(--orange-400))!important;outline-offset:2px}
@@ -290,6 +302,19 @@ dialog.modal::backdrop{background:rgba(3,14,20,.84);backdrop-filter:blur(8px)}
             <h1 id="lockTime" class="!text-[6rem] sm:!text-[8rem] !leading-none !font-semibold !text-white !shadow-sm !mb-2" style="font-family: 'Segoe UI', system-ui, sans-serif;"></h1>
             <p id="lockDate" class="!text-xl sm:!text-2xl !font-medium !text-white !shadow-sm" style="font-family: 'Segoe UI', system-ui, sans-serif;"></p>
         </div>
+
+        <!-- Center area (Loading) -->
+        <div id="lockStateLoading" hidden role="status" class="!absolute !top-1/2 !left-1/2 !-translate-x-1/2 !-translate-y-1/2 !z-10 !flex !flex-col !items-center !transition-opacity !duration-500 !pointer-events-none">
+            <div class="win-spinner !mb-6">
+                <div class="circle"></div>
+                <div class="circle"></div>
+                <div class="circle"></div>
+                <div class="circle"></div>
+                <div class="circle"></div>
+            </div>
+            <p class="!text-xl !font-medium !text-white !tracking-wide">Welcome</p>
+        </div>
+        
 
         <button type="button" id="lockScreenCapture">
             <span>Click or press a key to enter</span>
@@ -1418,10 +1443,10 @@ const TOOLS=[
  {name:'Stopwatch',icon:'fa-solid fa-stopwatch',html:'<body style="margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#111;color:#fff;font-family:Orbitron,Inter,sans-serif"><div id=t style="font-size:54px">0.00</div><div><button id=s>Start</button> <button id=r>Reset</button></div><style>button{padding:10px 22px;border:0;border-radius:10px;background:#f97316;color:#fff;font-size:16px;cursor:pointer}</style><script>let a=0,n=0,i;const t=document.getElementById("t");s.onclick=()=>{if(i){clearInterval(i);i=0;a+=Date.now()-n;s.textContent="Start"}else{n=Date.now();s.textContent="Stop";i=setInterval(()=>t.textContent=((a+Date.now()-n)/1000).toFixed(2),30)}};r.onclick=()=>{clearInterval(i);i=0;a=0;t.textContent="0.00";s.textContent="Start"}<\/script></body>'},
  {name:'Paint',icon:'fa-solid fa-paintbrush',html:'<body style="margin:0;background:#16161c;color:#fff;font-family:Inter,sans-serif"><div style="padding:8px;display:flex;gap:8px;align-items:center"><input type=color id=c value="#f97316"><input type=range id=s min=1 max=40 value=6><button id=e>Eraser</button><button id=x>Clear</button></div><canvas id=v style="background:#fff;display:block;touch-action:none"></canvas><script>const v=document.getElementById("v"),g=v.getContext("2d");v.width=innerWidth;v.height=innerHeight-52;let d=0,er=0;g.lineCap="round";v.onpointerdown=q=>{d=1;g.beginPath();g.moveTo(q.offsetX,q.offsetY)};v.onpointermove=q=>{if(!d)return;g.strokeStyle=er?"#fff":c.value;g.lineWidth=s.value;g.lineTo(q.offsetX,q.offsetY);g.stroke()};onpointerup=()=>d=0;x.onclick=()=>g.clearRect(0,0,v.width,v.height);e.onclick=()=>{er=!er;e.style.opacity=er?.5:1}<\/script></body>'},
  {name:'To-Do',icon:'fa-solid fa-list-check',html:'<body style="margin:0;padding:16px;background:#16161c;color:#e2e8f0;font:15px Inter,sans-serif"><form id=f style="display:flex;gap:8px"><input id=i placeholder="Add a task" style="flex:1;padding:10px;border-radius:8px;border:1px solid #333;background:#0d0d12;color:#fff"><button style="padding:10px 16px;border:0;border-radius:8px;background:#f97316;color:#fff">Add</button></form><ul id=l style="list-style:none;padding:0"></ul><p style="font-size:12px;color:#64748b">Click a task to complete it. Right-click to delete.</p><script>let t=[];try{t=JSON.parse(localStorage.getItem("marine.todo")||"[]")}catch(e){}const s=()=>{try{localStorage.setItem("marine.todo",JSON.stringify(t))}catch(e){}},r=()=>{l.innerHTML="";t.forEach((o,k)=>{const li=document.createElement("li");li.style.cssText="padding:10px;border-bottom:1px solid #222;cursor:pointer;"+(o.d?"text-decoration:line-through;opacity:.5":"");li.textContent=o.t;li.onclick=()=>{o.d=!o.d;s();r()};li.oncontextmenu=q=>{q.preventDefault();t.splice(k,1);s();r()};l.append(li)})};f.onsubmit=q=>{q.preventDefault();if(i.value.trim()){t.push({t:i.value.trim(),d:0});i.value="";s();r()}};r()<\/script></body>'}];
-const catalog=()=>$$('.launch-btn').map(b=>({name:b.dataset.title,url:b.dataset.url,icon:'fa-solid fa-gamepad',proxy:b.dataset.proxy}));
+const catalog=()=>$$('.launch-btn').map(b=>({name:b.dataset.title,url:b.dataset.url,icon:'fa-solid fa-gamepad',image:b.closest('article')?.querySelector('img')?.src||(b.dataset.title==='Roblox'?'https://www.roblox.com/favicon.ico':''),proxy:b.dataset.proxy}));
 const allItems=()=>[...APPS.map(a=>({name:a.name,icon:a.icon,run:()=>openWindow(a.id,a.name)})),
  ...TOOLS.map(t=>({name:t.name,icon:t.icon,image:t.image||'',url:t.url||'',proxy:!!t.proxy,run:()=>t.proxy&&window.marineOpenTool?window.marineOpenTool(t):openGeneric(t.name,t.icon,t.url||null,t.html||null)})),
- ...catalog().map(g=>({name:g.name,icon:g.icon,run:()=>launchGame(g.name,g.url,g.proxy)}))];
+ ...catalog().map(g=>({name:g.name,icon:g.icon,image:g.image,run:()=>launchGame(g.name,g.url,g.proxy)}))];
 
 /* ---- windows ---- */
 let zTop=100,active=null;const minimized=new Set();
@@ -1521,15 +1546,36 @@ function tick(){if(typeof updateMarineClock==='function'){updateMarineClock();re
  $('lockTime').textContent=n.toLocaleTimeString('en-US',{hour:'numeric',minute:'2-digit',hour12:false});
  $('lockDate').textContent=n.toLocaleDateString('en-US',{weekday:'long',month:'long',day:'numeric'})}
 const lock=$('lockScreen');
-function showLock(){lock.hidden=false;$('lockScreenCapture').focus({preventScroll:true})}
-function unlock(){
+const loading=$('lockStateLoading');
+let unlockTimer;
+function clearTransition(){
+ clearTimeout(unlockTimer);
+ unlockTimer=undefined;
+ loading.hidden=true;
+ lock.classList.remove('is-unlocking');
+}
+function showLock(){
+ clearTransition();
+ lock.hidden=false;
+ $('lockScreenCapture').focus({preventScroll:true});
+}
+function finishUnlock(){
+ clearTransition();
  if(lock.hidden)return;
  lock.hidden=true;
  lock.dispatchEvent(new Event('marine-unlocked'));
 }
+function unlock(){
+ if(lock.hidden)return;
+ if(unlockTimer!==undefined||matchMedia('(prefers-reduced-motion: reduce)').matches)return finishUnlock();
+ lock.classList.add('is-unlocking');
+ loading.hidden=false;
+ // The desktop never waits on remote catalogs or browser connections.
+ unlockTimer=setTimeout(finishUnlock,750);
+}
 lock.addEventListener('click',unlock);
 document.addEventListener('keydown',event=>{
- if(lock.hidden||event.defaultPrevented||event.ctrlKey||event.altKey||event.metaKey)return;
+ if(lock.hidden||event.repeat||event.defaultPrevented||event.ctrlKey||event.altKey||event.metaKey)return;
  event.preventDefault();
  unlock();
 });
@@ -3704,9 +3750,9 @@ body.prefs-wallpaper-abyss #lockScreenBg,body.prefs-wallpaper-kelp #lockScreenBg
  if(typeof applyMarinePrefs==='function')applyMarinePrefs();
 })();
 </script>
-<script defer src="/marine-enhancements.js"></script>
+<script defer src="/marine-enhancements.js?v=20261217-covers"></script>
 <script defer src="/marine-suite.js"></script>
-<script defer src="/marine-games.js?v=20261217-startup"></script>
+<script defer src="/marine-games.js?v=20261217-covers"></script>
 <style id="marine-clock-browser-fit">
 /* Keep clock digits and top-bar layout from shifting as time changes. */
 #osClock:not([hidden]){display:inline-block;box-sizing:content-box;flex:0 0 auto;width:9ch;min-width:9ch;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}

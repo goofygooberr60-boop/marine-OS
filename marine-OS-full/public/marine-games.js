@@ -11,14 +11,17 @@
   const GN_SITE = 'https://gn-math.github.io/';
   const GN_CDN = 'https://cdn.jsdelivr.net/gh/gn-math/covers@main/';
   const SERAPH_CDN = 'https://cdn.jsdelivr.net/gh/a456pur/seraph@main/images/thumbnails/';
-  const VIRTUAL_OVERSCAN_ROWS = 4;
+  const VIRTUAL_OVERSCAN_ROWS = 1;
+  const gameWindow = root.closest('.os-window');
+  const lockScreen = document.getElementById('lockScreen');
   const FRAME_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-downloads';
   const safeText = value => String(value == null ? '' : value).trim();
   const state = { section: 'all', query: '', sort: 'featured', genre: 'all', gn: [], seraph: [], gnStatus: 'idle', seraphStatus: 'idle' };
 
   const style = document.createElement('style');
   style.textContent =
-    '#marineGameCenterRoot{height:100%;min-height:0;color:#ecf3ef;font-family:Inter,Segoe UI,system-ui,sans-serif;--mgc-accent:var(--pref-accent,#7acbb6);--mgc-radius:var(--pref-window-radius,14px)}' +
+    '@media(min-width:761px){#gamingWindow:not(.maximized):not(.marine-snapped){width:min(1100px,96vw);height:min(760px,calc(100dvh - 140px));max-height:calc(100dvh - 114px)!important;left:max(2vw,calc(50vw - 550px));top:clamp(36px,calc(50vh - 410px),7vh)}}' +
+    '#marineGameCenterRoot{flex:1 1 0px;contain:size;min-height:0;color:#ecf3ef;font-family:Inter,Segoe UI,system-ui,sans-serif;--mgc-accent:var(--pref-accent,#7acbb6);--mgc-radius:var(--pref-window-radius,14px)}' +
     '.mgc-shell{height:100%;min-height:0;display:flex;flex-direction:column;background:#0b1213}' +
     '.mgc-header{flex:none;padding:18px clamp(14px,2.5vw,28px) 15px;background:#10191a;border-bottom:1px solid rgba(207,225,218,.09)}' +
     '.mgc-titleline{display:flex;align-items:center;justify-content:space-between;gap:18px;margin-bottom:15px}' +
@@ -36,11 +39,10 @@
     '.mgc-filters{display:flex;justify-content:flex-end;gap:8px;min-width:0}' +
     '.mgc-select{height:38px;min-width:128px;padding:0 11px;border:1px solid rgba(191,211,205,.12);border-radius:10px;background:#10191a;color:#d8e3df;font:500 12px Inter,Segoe UI,system-ui,sans-serif;outline:0}' +
     '.mgc-select:focus{border-color:var(--mgc-accent)}.mgc-select[hidden]{display:none}' +
-    '.mgc-scroll{flex:1;min-height:0;overflow-y:auto;overflow-x:hidden;padding:16px clamp(14px,2.5vw,28px) 30px;scrollbar-color:rgba(191,211,205,.24) transparent;overscroll-behavior:contain}' +
+    '.mgc-scroll{flex:1 1 0px;position:relative;min-height:0;overflow-anchor:none;scrollbar-gutter:stable;overflow-y:auto;overflow-x:hidden;padding:16px clamp(14px,2.5vw,28px) 30px;scrollbar-color:rgba(191,211,205,.24) transparent;overscroll-behavior:contain}' +
     '.mgc-listline{display:flex;justify-content:space-between;align-items:center;gap:12px;margin:0 1px 13px;color:#91a39e;font-size:11px}' +
     '.mgc-listline strong{color:#e4ece8;font-size:12px;font-weight:600}' +
-    '.mgc-grid{display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}' +
-    '.mgc-virtual-spacer{grid-column:1/-1;width:100%;min-height:0;pointer-events:none;visibility:hidden}' +
+    '.mgc-grid{--caption-height:56px;display:grid;grid-template-columns:repeat(5,minmax(0,1fr));gap:14px}' +
     '.mgc-card{min-width:0;padding:0;overflow:hidden;display:flex;flex-direction:column;text-align:left;border:1px solid rgba(200,218,212,.09);border-radius:14px;background:#121b1c;color:inherit;cursor:pointer;transition:transform .16s,border-color .16s,box-shadow .16s}' +
     '.mgc-card:hover{transform:translateY(-2px);border-color:color-mix(in srgb,var(--mgc-accent) 60%,transparent);box-shadow:0 10px 24px rgba(0,0,0,.28)}' +
     '.mgc-card:focus-visible,.mgc-tab:focus-visible,.mgc-more:focus-visible{outline:2px solid var(--mgc-accent);outline-offset:2px}' +
@@ -48,7 +50,7 @@
     '.mgc-cover{display:block;width:100%;height:100%;object-fit:cover;transition:transform .25s ease}' +
     '.mgc-card:hover .mgc-cover{transform:scale(1.035)}' +
     '.mgc-cover-fallback{position:absolute;inset:0;display:flex;align-items:center;justify-content:center;background:linear-gradient(145deg,#213938,#10191a);color:color-mix(in srgb,var(--mgc-accent) 70%,white);font-size:36px}' +
-    '.mgc-card-meta{min-width:0;padding:10px 11px 11px;display:flex;align-items:flex-start;justify-content:space-between;gap:8px}' +
+    '.mgc-card-meta{flex:none;height:var(--caption-height);min-width:0;padding:10px 11px 11px;display:flex;align-items:flex-start;justify-content:space-between;gap:8px}' +
     '.mgc-card-copy{min-width:0}.mgc-name{display:block;overflow:hidden;color:#edf3ef;font-size:12px;line-height:1.35;font-weight:620;text-overflow:ellipsis;white-space:nowrap}' +
     '.mgc-provider{display:block;margin-top:4px;color:#859792;font-size:10px;line-height:1.3}' +
     '.mgc-play{flex:none;margin-top:1px;color:#91a39e;font-size:11px;transition:color .15s}.mgc-card:hover .mgc-play{color:var(--mgc-accent)}' +
@@ -120,6 +122,13 @@
   let filterCache = [];
   let renderedRangeKey = '';
   let renderFrame = 0;
+  const mounted = new Map();
+  const end = document.createElement('div');
+  end.className = 'mgc-end';
+  end.textContent = 'You’ve reached the end.';
+  function canBrowse() {
+    return (!lockScreen || lockScreen.hidden) && !gameWindow?.classList.contains('hidden');
+  }
 
   const validPath = path => {
     const value = safeText(path);
@@ -129,7 +138,7 @@
   };
 
   function updateGenreOptions() {
-    const list = state.section === 'gn' ? state.gn : state.section === 'seraph' ? state.seraph : state.seraph;
+    const list = activeGames();
     const values = [...new Set(list.map(game => safeText(game.genre)).filter(Boolean))].sort((a, b) => a.localeCompare(b));
     const selected = state.genre;
     genre.replaceChildren(new Option('All categories', 'all'));
@@ -154,25 +163,27 @@
     imageWrap.className = 'mgc-image-wrap';
     const cover = document.createElement('img');
     cover.className = 'mgc-cover';
-    cover.alt = '';
+    cover.alt = game.name;
+    cover.referrerPolicy = 'no-referrer';
     cover.loading = 'lazy';
     cover.decoding = 'async';
-    const choices = [...new Set([game.image, game.imageFallback].filter(Boolean))];
+    const choices = [game.image, game.imageFallback, game.originalImage].filter(Boolean);
     let choice = 0;
     cover.addEventListener('error', () => {
+      if (!card.isConnected) return;
       choice += 1;
       if (choice < choices.length) { cover.src = choices[choice]; return; }
       cover.remove();
       const fallback = document.createElement('span');
       fallback.className = 'mgc-cover-fallback';
-      fallback.innerHTML = '<i class="fa-solid fa-gamepad" aria-hidden="true"></i>';
+      fallback.textContent = game.name.slice(0, 2).toUpperCase();
       imageWrap.append(fallback);
     });
     if (choices.length) { cover.src = choices[0]; imageWrap.append(cover); }
     else {
       const fallback = document.createElement('span');
       fallback.className = 'mgc-cover-fallback';
-      fallback.innerHTML = '<i class="fa-solid fa-gamepad" aria-hidden="true"></i>';
+      fallback.textContent = game.name.slice(0, 2).toUpperCase();
       imageWrap.append(fallback);
     }
 
@@ -226,12 +237,16 @@
     collectionTitle.textContent = state.section === 'gn' ? 'GN Math' : state.section === 'seraph' ? 'Seraph' : 'All games';
   }
 
-  function render(reset) {
-    if (reset !== false) {
-      scroll.scrollTop = 0;
-      renderedRangeKey = '';
-    }
+  function render(reset = true) {
+    if (!canBrowse() || !scroll.clientHeight || !grid.clientWidth) return;
+    if (reset) scroll.scrollTop = 0;
+    const count = state.section === 'all' ? state.gn.length + state.seraph.length : state[state.section].length;
+    total.textContent = count.toLocaleString() + ' games';
     const list = filteredGames();
+    if (!list.length) {
+      mounted.clear();
+      grid.style.paddingTop = grid.style.paddingBottom = '';
+    }
     const sourceIdle = state.gnStatus === 'idle' && state.seraphStatus === 'idle';
     const sourceLoading = state.section === 'gn' ? state.gnStatus === 'loading'
       : state.section === 'seraph' ? state.seraphStatus === 'loading'
@@ -271,50 +286,47 @@
       return;
     }
 
-    total.textContent = activeGames().length.toLocaleString() + ' games';
-    const columns = Math.max(1, getComputedStyle(grid).gridTemplateColumns.split(/\s+/).filter(Boolean).length);
-    const rowGap = parseFloat(getComputedStyle(grid).rowGap) || 0;
-    const sample = grid.querySelector('.mgc-card');
-    const cardHeight = sample ? sample.offsetHeight : Math.ceil(grid.clientWidth / columns) + 58;
-    const rowPitch = Math.max(1, cardHeight + rowGap);
-    const gridTop = grid.getBoundingClientRect().top - scroll.getBoundingClientRect().top + scroll.scrollTop;
-    const viewportTop = Math.max(0, scroll.scrollTop - gridTop);
-    const viewportBottom = Math.max(viewportTop, scroll.scrollTop + scroll.clientHeight - gridTop);
-    const totalRows = Math.ceil(list.length / columns);
-    const firstRow = Math.max(0, Math.floor(viewportTop / rowPitch) - VIRTUAL_OVERSCAN_ROWS);
-    const lastRow = Math.min(totalRows, Math.ceil(viewportBottom / rowPitch) + VIRTUAL_OVERSCAN_ROWS);
-    const startIndex = Math.min(list.length, firstRow * columns);
-    const endIndex = Math.min(list.length, lastRow * columns);
-    const rangeKey = [catalogRevision, state.section, state.query, state.sort, state.genre,
-      state.gn.length, state.seraph.length, columns, startIndex, endIndex].join('|');
-    if (reset === false && rangeKey === renderedRangeKey) return;
+    // The grid's padding represents unloaded rows. Its height must never be
+    // used as the viewport, even during window restore or a resize.
+    const css = getComputedStyle(grid);
+    const columns = Math.max(1, css.gridTemplateColumns.trim().split(/\s+/).length);
+    const gap = parseFloat(css.rowGap) || 0;
+    const tileWidth = (grid.clientWidth - gap * (columns - 1)) / columns;
+    const pitch = Math.max(1, tileWidth + parseFloat(css.getPropertyValue('--caption-height')) + gap);
+    const rows = Math.ceil(list.length / columns);
+    const top = scroll.scrollTop - grid.offsetTop;
+    const height = Math.min(scroll.clientHeight, window.innerHeight);
+    const first = Math.max(0, Math.min(rows - 1, Math.floor(top / pitch)) - VIRTUAL_OVERSCAN_ROWS);
+    const last = Math.min(rows, Math.max(first + 1, Math.ceil((top + height) / pitch) + VIRTUAL_OVERSCAN_ROWS));
+    const start = first * columns, stop = Math.min(list.length, last * columns);
+    const rangeKey = [filterCacheKey, columns, pitch, start, stop].join('|');
+    if (renderedRangeKey === rangeKey) return;
     renderedRangeKey = rangeKey;
 
-    visibleLabel.textContent = state.query || state.genre !== 'all'
-      ? list.length.toLocaleString() + ' matches'
-      : list.length.toLocaleString() + ' games';
-    grid.replaceChildren();
-    const spacer = (rows, position) => {
-      if (rows <= 0) return null;
-      const item = document.createElement('div');
-      item.className = 'mgc-virtual-spacer';
-      item.setAttribute('aria-hidden', 'true');
-      item.style.height = Math.max(0, rows * rowPitch - rowGap) + 'px';
-      item.dataset.position = position;
-      return item;
-    };
-    const topSpacer = spacer(firstRow, 'top');
-    if (topSpacer) grid.append(topSpacer);
-    const cards = document.createDocumentFragment();
-    list.slice(startIndex, endIndex).forEach(game => cards.append(makeCard(game)));
-    grid.append(cards);
-    const bottomSpacer = spacer(totalRows - lastRow, 'bottom');
-    if (bottomSpacer) grid.append(bottomSpacer);
-    if (lastRow >= totalRows) {
-      const end = document.createElement('div');
-      end.className = 'mgc-end';
-      end.textContent = 'You’ve reached the end.';
-      grid.append(end);
+    visibleLabel.textContent = list.length.toLocaleString() + (state.query || state.genre !== 'all' ? ' matches' : ' games');
+
+    // Keep overlapping buttons attached through pointerdown, scrolling and click.
+    if (!mounted.size) grid.replaceChildren();
+    for (const [index, entry] of mounted) {
+      if (index < start || index >= stop || list[index] !== entry.game) {
+        entry.card.remove();
+        mounted.delete(index);
+      }
+    }
+    grid.style.paddingTop = (first * pitch) + 'px';
+    grid.style.paddingBottom = ((rows - last) * pitch) + 'px';
+    if (last === rows) {
+      if (!end.isConnected) grid.append(end);
+    } else end.remove();
+    let next = end.isConnected ? end : null;
+    for (let i = stop - 1; i >= start; i--) {
+      let entry = mounted.get(i);
+      if (!entry) {
+        entry = { game: list[i], card: makeCard(list[i]) };
+        mounted.set(i, entry);
+        grid.insertBefore(entry.card, next);
+      }
+      next = entry.card;
     }
   }
 
@@ -328,6 +340,7 @@
 
   scroll.addEventListener('scroll', scheduleVirtualRender, { passive: true });
   window.addEventListener('resize', scheduleVirtualRender, { passive: true });
+  if ('ResizeObserver' in window) new ResizeObserver(scheduleVirtualRender).observe(scroll);
 
   function updateFilters() {
     state.query = search.value.trim().toLowerCase();
@@ -404,17 +417,18 @@
       if (!validPath(path)) return null;
       const cover = safeText(row.cover || '');
       const coverPath = cover.replace(/^\{COVER_URL\}\/?/, '').replace(/^https:\/\/raw\.githubusercontent\.com\/gn-math\/covers\/main\//, '');
-      const image = validPath(coverPath) ? GAME_ROOT + 'gn-covers/' + coverPath : '';
-      const imageFallback = coverPath ? GN_CDN + encodeURI(coverPath) : '';
-      return { id: String(row.id), name: safeText(row.name), genre: safeText(row.genre || row.category), url: GAME_ROOT + 'gn-math/' + path, image, imageFallback, provider: 'gn', source: GN_HTML_SOURCE + '/blob/main/' + path };
+      const image = validPath(coverPath) ? '/game-content/gn-covers/' + encodeURI(coverPath) : '';
+      const imageFallback = image ? GN_CDN + encodeURI(coverPath) : '';
+      return { id: String(row.id), name: safeText(row.name), genre: safeText(row.genre || row.category), url: GAME_ROOT + 'gn-math/' + path, image, imageFallback,
+        originalImage: image ? 'https://raw.githubusercontent.com/gn-math/covers/main/' + encodeURI(coverPath) : '', provider: 'gn', source: GN_HTML_SOURCE + '/blob/main/' + path };
     } catch (_) { return null; }
   }
 
   async function loadGnCatalog() {
     state.gnStatus = 'loading';
-    render();
+    render(false);
     try {
-      const response = await fetch('/game-content/catalog/gn-math.json', { cache: 'no-store' });
+      const response = await fetch('/game-content/catalog/gn-math.json', { signal: AbortSignal.timeout?.(15000) });
       if (!response.ok) throw new Error('GN Math catalog request failed (' + response.status + ')');
       const rows = await response.json();
       if (!Array.isArray(rows)) throw new Error('GN Math catalog format is invalid');
@@ -427,14 +441,14 @@
       console.error('[Game Center] GN Math catalog failed:', error);
     }
     updateGenreOptions();
-    render();
+    render(false);
   }
 
   async function loadSeraphCatalog() {
     state.seraphStatus = 'loading';
-    render();
+    render(false);
     try {
-      const response = await fetch('/seraph-games.json', { cache: 'no-cache' });
+      const response = await fetch('/seraph-games.json', { signal: AbortSignal.timeout?.(15000) });
       if (!response.ok) throw new Error('Seraph catalog request failed (' + response.status + ')');
       const rows = await response.json();
       state.seraph = Array.isArray(rows) ? rows.map(row => {
@@ -445,7 +459,8 @@
         if (imageName && !validPath(imageName)) return null;
         return { id: safeText(row.id || row.path), name: safeText(row.name), genre: safeText(row.genre), path: safeText(row.path),
           url: GAME_ROOT + 'seraph/games/' + safeText(row.path),
-          image: imageName ? GAME_ROOT + 'seraph/images/thumbnails/' + imageName : '',
+          image: imageName ? '/game-content/seraph/images/thumbnails/' + encodeURI(imageName) : '',
+          originalImage: imageName ? 'https://raw.githubusercontent.com/a456pur/seraph/main/images/thumbnails/' + encodeURI(imageName) : '',
           imageFallback: imageName ? SERAPH_CDN + encodeURI(imageName) : '',
           provider: 'seraph', source: safeText(row.source) || SERAPH_SOURCE + '/tree/main/games/' + safeText(row.path).replace(/\/index\.html$/, '') };
       }).filter(Boolean) : [];
@@ -457,7 +472,7 @@
       console.error('[Game Center] Seraph catalog failed:', error);
     }
     updateGenreOptions();
-    render();
+    render(false);
   }
 
   function loadCatalog() {
@@ -465,10 +480,7 @@
     catalogRevision += 1;
     filterCacheKey = '';
     renderedRangeKey = '';
-    catalogLoadPromise = Promise.all([loadGnCatalog(), loadSeraphCatalog()]).then(() => {
-      updateGenreOptions();
-      render();
-    });
+    catalogLoadPromise = Promise.all([loadGnCatalog(), loadSeraphCatalog()]);
     return catalogLoadPromise;
   }
 
@@ -483,20 +495,15 @@
   updateGenreOptions();
   render();
 
-  // Fetch catalogs only after the player opens Games Center, keeping desktop startup light.
-  const gameWindow = document.getElementById('gamingWindow');
-  if (gameWindow) {
-    const startWhenVisible = () => {
-      if (gameWindow.classList.contains('hidden')) return;
-      loadCatalog();
-      openObserver.disconnect();
-    };
-    const openObserver = new MutationObserver(startWhenVisible);
-    openObserver.observe(gameWindow, { attributes: true, attributeFilter: ['class'] });
-    startWhenVisible();
-  } else {
+  // A restored app may be open behind the lock screen. Wait for both gates.
+  function startWhenVisible() {
+    if (!canBrowse()) return;
     loadCatalog();
+    scheduleVirtualRender();
   }
+  if (gameWindow) new MutationObserver(startWhenVisible).observe(gameWindow, { attributeFilter: ['class'] });
+  lockScreen?.addEventListener('marine-unlocked', startWhenVisible);
+  startWhenVisible();
 
   // Keep the OS Restore shortcut available when a window is maximized.
   const exitFullscreen = document.createElement('button');

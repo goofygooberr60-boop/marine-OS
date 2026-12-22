@@ -121,6 +121,11 @@ export default async function handler(req, res) {
     res.statusCode = upstream.status;
     res.setHeader("Content-Type", MIME[ext] || upstream.headers.get("content-type") || "application/octet-stream");
     res.setHeader("Cache-Control", source.provider === "catalog" ? "public, max-age=300, stale-while-revalidate=600" : "public, max-age=3600, stale-while-revalidate=86400");
+    const cover = source.provider === "image" ||
+      (source.provider === "seraph" && parts[1] === "images" && parts[2] === "thumbnails");
+    if (cover && upstream.status === 200 && MIME[ext]?.startsWith("image/")) {
+      res.setHeader("Vercel-CDN-Cache-Control", "public, s-maxage=86400, stale-while-revalidate=604800");
+    }
     res.setHeader("X-Content-Type-Options", "nosniff");
     res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     res.setHeader("Accept-Ranges", "bytes");
