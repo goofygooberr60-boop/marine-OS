@@ -53,6 +53,8 @@ function resolveSource(parts) {
 
 function extension(parts) {
   const name = parts[parts.length - 1] || "";
+  // One GN Math entry uses a suffixed filename but contains a complete page.
+  if (/\.html-[a-z]$/i.test(name)) return ".html";
   const dot = name.lastIndexOf(".");
   return dot < 0 ? "" : name.slice(dot).toLowerCase();
 }
@@ -147,8 +149,18 @@ export default async function handler(req, res) {
     if (upstream.headers.has("content-length") && !isPage) res.setHeader("Content-Length", upstream.headers.get("content-length"));
     if (ext === ".html" || ext === ".htm") {
       res.setHeader("Content-Security-Policy", "frame-ancestors 'self' https://" + HOST + " https://" + PLAYER_HOST);
+      if (req.method === "HEAD") { res.end(); return; }
       const html = rewriteHtml(await upstream.text(), source.provider);
-      res.end(req.method === "HEAD" ? undefined : html);
+      // Stream large single-file games instead of buffering the response on Vercel.
+      if (html.length > 1024 * 1024) {
+        const bytes = Buffer.from(html);
+        function* chunks() {
+          for (let start = 0; start < bytes.length; start += 65536) {
+            yield bytes.subarray(start, start + 65536);
+          }
+        }
+        Readable.from(chunks()).on("error", () => res.destroy()).pipe(res);
+      } else res.end(html);
       return;
     }
     if (req.method === "HEAD" || !upstream.body) {

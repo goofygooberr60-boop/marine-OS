@@ -1878,8 +1878,15 @@ function syncBar(){const t=cur();if(!t)return;const a=$('uvAddress');if(document
 function startLoad(){const l=$('uvLoadFill');l.style.transition='none';l.style.width='0%';l.style.opacity='1';requestAnimationFrame(()=>{l.style.transition='width 8s cubic-bezier(.1,.6,.2,1)';l.style.width='85%'})}
 function endLoad(){const l=$('uvLoadFill');l.style.transition='width .2s';l.style.width='100%';setTimeout(()=>{l.style.opacity='0'},260)}
 async function uvGo(q,t){t=t||cur();const u=uvURL(q);if(!u||!t)return;setStatus('Connecting...','bg-amber-500/15 text-amber-300');uvNote('');
- try{await proxyStart();t.url=u;t.title=hostOf(u);t.f.src=PX.enc(u);t.loading=true;clearTimeout(t.loadT);if(!forceEng&&store.get('proxyEngine','auto')==='auto'&&store.get('prefSettings',{}).autoProxyFallback!==false)t.loadT=setTimeout(()=>{if(t.loading){forceEng=PX.name==='uv'?'sj':'uv';pxP=null;PX.enc=null;uvGo(t.url,t)}},12000);t.f.classList.toggle('hidden',t.id!==curId);if(t.id===curId)startLoad();setStatus('Proxied · '+PX.label,'bg-emerald-500/15 text-emerald-300');renderTabs();syncBar()}
+ try{await proxyStart();if(t.disposed)return;t.url=u;t.title=hostOf(u);t.f.src=PX.enc(u);t.loading=true;clearTimeout(t.loadT);if(!forceEng&&store.get('proxyEngine','auto')==='auto'&&store.get('prefSettings',{}).autoProxyFallback!==false)t.loadT=setTimeout(()=>{if(t.disposed||!t.loading)return;if(pageHasContent(t.f)){tabLoaded(t);return}forceEng=PX.name==='uv'?'sj':'uv';pxP=null;PX.enc=null;uvGo(t.url,t)},12000);t.f.classList.toggle('hidden',t.id!==curId);if(t.id===curId)startLoad();setStatus('Proxied · '+PX.label,'bg-emerald-500/15 text-emerald-300');renderTabs();syncBar()}
  catch(e){setStatus('Offline','bg-red-500/15 text-red-300');t.url='';uvNote(UVERR[e.message]||('Proxy error: '+e.message));pickTab(t.id)}}
+function pageHasContent(frame){
+ try{
+  const d=frame.contentDocument;
+  return !!d && d.URL!=='about:blank' && !!d.body &&
+   (d.body.innerText.trim().length>=40||!!d.body.querySelector('canvas,video,main img'));
+ }catch(_){return false}
+}
 function pageProblem(t){try{const d=t.f.contentDocument,txt=((d.body&&d.body.innerText)||'').trim();
  if(!txt&&!(d.body&&d.body.querySelector('img,canvas,video,iframe,svg')))return'The page loaded but it is blank.';
  if(txt.length<700&&/(error|failed|not found|unable|timed out|econn|enotfound|refused|denied|forbidden|blocked|captcha|unusual traffic)/i.test(txt))return txt.replace(/\s+/g,' ').slice(0,240)}catch(e){}return''}
@@ -2044,19 +2051,44 @@ function applyPerf(){document.body.classList.toggle('perf',perfOn());$('togglePe
 $('togglePerf').onchange=e=>{store.set('perf',e.target.checked);applyPerf()};applyPerf();
 
 /* ===== Proxy self-test ===== */
-async function loadThrough(url,mustMatch){const t0=performance.now();
- return new Promise(ok=>{const f=document.createElement('iframe');f.style.cssText='position:fixed;left:-9999px;top:0;width:900px;height:700px;border:0';
-  const to=setTimeout(()=>{f.remove();ok('FAILED: no response in 20s')},20000);
-  f.onload=()=>{try{if(f.contentWindow.location.href==='about:blank')return;setTimeout(()=>{clearTimeout(to);const d=f.contentDocument,ti=(d.title||'').trim(),tx=((d.body&&d.body.innerText)||'').replace(/\s+/g,' ').trim(),sec=((performance.now()-t0)/1000).toFixed(1)+'s';f.remove();
-    if(!tx&&!ti)return ok('FAILED: blank page ('+sec+')');
-    if(mustMatch&&!mustMatch.test(ti+' '+tx))return ok('FAILED: unexpected page "'+(ti||tx).slice(0,60)+'"');
-    ok('ok ('+sec+') "'+(ti||tx).slice(0,40)+'"')},1500)}catch(e){clearTimeout(to);f.remove();ok('FAILED: '+e.message)}};
-  f.src=PX.enc(url);document.body.append(f)})}
+// Some sites render before optional subresources finish. Check the requested content.
+async function loadThrough(url,mustMatch){
+ const started=performance.now(),target=PX.enc(url);
+ return new Promise(resolve=>{
+  const frame=document.createElement('iframe');
+  frame.setAttribute('aria-hidden','true');
+  frame.tabIndex=-1;
+  frame.style.cssText='position:fixed;left:-9999px;top:0;width:900px;height:700px;border:0';
+  let last='no page content';
+  const finish=result=>{
+   clearTimeout(timeout);clearInterval(poll);
+   frame.onload=null;frame.remove();resolve(result);
+  };
+  function check(){
+   try{
+    const doc=frame.contentDocument;
+    if(!doc||doc.URL==='about:blank'||!doc.body)return;
+    const title=doc.title.trim();
+    const body=doc.body.innerText.replace(/\s+/g,' ').trim();
+    if(!body){last='empty page';return}
+    if(mustMatch&&!mustMatch.test(body)){last='expected text missing';return}
+    if(/^(?:error|access denied|just a moment|unusual traffic|failed to load|request blocked)/i.test(title+' '+body.slice(0,120))){last='request blocked';return}
+    if(body.length<40&&!doc.querySelector('main,article,form')){last='incomplete page';return}
+    const elapsed=((performance.now()-started)/1000).toFixed(1);
+    finish('ok ('+elapsed+'s) "'+(title||body).slice(0,40)+'"');
+   }catch(_){last='page could not be read'}
+  }
+  const timeout=setTimeout(()=>finish('FAILED: '+last+' after 12s'),12000);
+  const poll=setInterval(check,180);
+  frame.onload=check;
+  frame.src=target;document.body.append(frame);
+ });
+}
 async function testEngine(n){try{await(n==='sj'?startSJ():startUV())}catch(e){return'  could not start: '+(UVERR[e.message]||e.message)}
  const eng=ENG[bEng];let r='';
- r+='  example.com: '+await loadThrough('https://example.com/',/example/i)+'\n';
- r+='  wikipedia.org: '+await loadThrough('https://www.wikipedia.org/',/wikipedia/i)+'\n';
- r+='  '+eng[0]+' search: '+await loadThrough(eng[1]+'test');return r.replace(/\n$/,'')}
+ r+='  example.com: '+await loadThrough('https://example.com/',/example domain/i)+'\n';
+ r+='  wikipedia.org: '+await loadThrough('https://www.wikipedia.org/',/free encyclopedia|search wikipedia/i)+'\n';
+ r+='  '+eng[0]+' search: '+await loadThrough(eng[1]+'test',/\btest\b/i);return r.replace(/\n$/,'')}
 async function serverCheck(){try{const r=await fetch('/diag',{cache:'no-store'});if(!r.ok)return'  (server check unavailable)';const d=await r.json();
  return'  tunnel: '+d.wisp+'\n'+d.sites.map(s=>'  server -> '+s.name+': '+(s.error?'FAILED '+s.error:'HTTP '+s.status+' ('+s.ms+'ms)'+(s.blocked?'  <- looks like a bot/captcha block':''))).join('\n')}catch(e){return'  (server check unavailable)'}}
 $('bTest').onclick=async()=>{const o=$('bTestOut'),b=$('bTest');b.disabled=true;let r='SERVER\n';o.textContent='Checking the server...';r+=await serverCheck()+'\n\nULTRAVIOLET\n';
