@@ -1512,7 +1512,7 @@ async function launchGame(title,url,proxy){
   message.textContent='This app could not load. Check your connection and try again.';
  }
 }
-$('.launch-btn').forEach(b=>b.addEventListener('click',()=>window.marineLaunchTile({name:b.dataset.title,url:b.dataset.url,proxy:b.dataset.proxy})));
+$$('.launch-btn').forEach(b=>b.addEventListener('click',()=>window.marineLaunchTile({name:b.dataset.title,url:b.dataset.url,proxy:b.dataset.proxy})));
 $('closeModalBtn').onclick=()=>{clearTimeout(gameLoadTimer);gameLoadId++;gm.close();gf.src='about:blank'};
 $('refreshIframeBtn').onclick=()=>{const s=gf.src;gf.src='about:blank';setTimeout(()=>gf.src=s,50)};
 $('fullscreenBtn').onclick=()=>{const w=$('iframeWrapper');document.fullscreenElement?document.exitFullscreen():w.requestFullscreen&&w.requestFullscreen()};
