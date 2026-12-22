@@ -130,7 +130,7 @@ async function diag() {
       return { name, status: r.status, ms: Date.now() - t0, blocked: r.status === 403 || r.status === 429 || r.status === 202 || BLOCKED.test(txt) };
     } catch (e) { return { name, error: (e.cause && e.cause.code) || e.name || "error", ms: Date.now() - t0 }; }
   }));
-  diagCache = { wisp: "wisp-js " + (pkgVersion("@mercuryworkshop/wisp-js") || "?") + " loaded", scramjet: !!scramDir, node: process.version, sites };
+  diagCache = { wisp: "wisp-js " + (pkgVersion("@mercuryworkshop/wisp-js") || "?") + " loaded", scramjet: !!scramDir && !!curlDir, node: process.version, sites };
   diagAt = Date.now();
   return diagCache;
 }
@@ -147,8 +147,9 @@ function restoreVercelRequestPath(req) {
 const server = createServer(async (req, res) => {
   try {
     restoreVercelRequestPath(req);
-    if (req.url === "/healthz") { res.setHeader("Cache-Control", "no-store"); res.end("ok"); return; }
-    if (req.url === "/diag") { res.setHeader("Content-Type", "application/json"); res.setHeader("Cache-Control", "no-store"); res.end(JSON.stringify(await diag())); return; }
+    const pathname = new URL(req.url, "http://marine-os.local").pathname;
+    if (pathname === "/healthz") { res.setHeader("Cache-Control", "no-store"); res.end("ok"); return; }
+    if (pathname === "/diag") { res.setHeader("Content-Type", "application/json"); res.setHeader("Cache-Control", "no-store"); res.end(JSON.stringify(await diag())); return; }
     // Optional: only if the proxy loads but pages never arrive.  ISOLATE=1 npm start  (can blank game embeds)
     if (process.env.ISOLATE) {
       res.setHeader("Cross-Origin-Opener-Policy", "same-origin");

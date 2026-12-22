@@ -1016,7 +1016,7 @@ dialog.modal::backdrop{background:rgba(3,14,20,.84);backdrop-filter:blur(8px)}
                 <h2 class="text-3xl font-bold text-white mb-2">Browser</h2>
                 <p class="text-slate-400 text-sm mb-8">Settings for the Marine Browser app.</p>
                 <div class="bg-[#1a1a1c] border border-white/5 rounded-2xl p-2">
-                    <div class="flex items-center justify-between gap-4 p-4"><span class="min-w-0"><span class="block font-bold text-sm text-slate-200">Proxy engine</span><span class="block text-xs text-slate-500 mt-0.5">Auto tries the faster Scramjet first and switches to Ultraviolet if it is unavailable.</span></span><select id="bProxy" class="bg-[#111113] border border-white/10 rounded-lg px-3 py-2 text-sm text-white cursor-pointer outline-none focus:border-orange-500"><option value="auto">Auto (recommended)</option><option value="sj">Scramjet</option><option value="uv">Ultraviolet</option></select></div><div class="h-px bg-white/5 mx-4"></div>
+                    <div class="flex items-center justify-between gap-4 p-4"><span class="min-w-0"><span class="block font-bold text-sm text-slate-200">Proxy engine</span><span class="block text-xs text-slate-500 mt-0.5">Auto starts Ultraviolet and switches to Scramjet if needed.</span></span><select id="bProxy" class="bg-[#111113] border border-white/10 rounded-lg px-3 py-2 text-sm text-white cursor-pointer outline-none focus:border-orange-500"><option value="auto">Auto (recommended)</option><option value="sj">Scramjet</option><option value="uv">Ultraviolet</option></select></div><div class="h-px bg-white/5 mx-4"></div>
                     <div class="flex items-center justify-between gap-4 p-4"><span class="min-w-0"><span class="block font-bold text-sm text-slate-200">Test the proxy</span><span class="block text-xs text-slate-500 mt-0.5">Loads a test page through each engine and shows which one works and how fast.</span></span><button id="bTest" class="px-4 py-2 bg-white/10 hover:bg-white/20 text-slate-200 text-sm font-semibold rounded-lg transition-colors border border-white/5 cursor-pointer shrink-0">Run test</button></div><div id="bTestOut" class="px-4 pb-3 -mt-1 text-xs text-slate-300 whitespace-pre-line font-mono"></div><div class="h-px bg-white/5 mx-4"></div>
                     <div class="flex items-center justify-between gap-4 p-4"><span class="min-w-0"><span class="block font-bold text-sm text-slate-200">Search engine</span><span class="block text-xs text-slate-500 mt-0.5">Used when you type something that is not a web address.</span></span><select id="bEngine" class="bg-[#111113] border border-white/10 rounded-lg px-3 py-2 text-sm text-white cursor-pointer outline-none focus:border-orange-500"><option value="bing">Bing</option><option value="ddg">DuckDuckGo</option><option value="ddglite">DuckDuckGo Lite</option><option value="google">Google</option><option value="brave">Brave Search</option></select></div><div class="h-px bg-white/5 mx-4"></div>
                     <div class="flex items-center justify-between gap-4 p-4"><span class="min-w-0"><span class="block font-bold text-sm text-slate-200">Show bookmarks bar</span></span><input type="checkbox" id="toggleBookBar" class="toggle toggle-warning toggle-sm shrink-0"></div><div class="h-px bg-white/5 mx-4"></div>
@@ -1493,9 +1493,9 @@ async function launchGame(title,url,proxy){
  if(!proxy){gf.src=url;return}
  try{
   await proxyStart();if(id!==gameLoadId)return;
-  const engine=PX.name,autoFallback=engine==='sj'&&!forceEng&&store.get('proxyEngine','auto')==='auto'&&store.get('prefSettings',{}).autoProxyFallback!==false;
+  const engine=PX.name,autoFallback=!forceEng&&store.get('proxyEngine','auto')==='auto'&&store.get('prefSettings',{}).autoProxyFallback!==false;
   gf.src=PX.enc(url);
-  if(autoFallback)setTimeout(()=>{if(id===gameLoadId&&loader.style.display!=='none'){forceEng='uv';pxP=null;PX.enc=null;launchGame(title,url,true)}},20000);
+  if(autoFallback)setTimeout(()=>{if(id===gameLoadId&&loader.style.display!=='none'){forceEng=engine==='uv'?'sj':'uv';pxP=null;PX.enc=null;launchGame(title,url,true)}},12000);
  }catch(e){
   if(id!==gameLoadId)return;
   clearTimeout(gameLoadTimer);
@@ -1811,17 +1811,43 @@ const saveB=()=>{store.set('uvBook',bBook);store.set('uvHist',bHist.slice(0,200)
 const hostOf=u=>{try{return new URL(u).hostname.replace(/^www\./,'')}catch(e){return u}};
 const hue=s=>{let h=0;for(const c of s)h=(h*31+c.charCodeAt(0))%360;return h};
 const badge=(u,t,sz)=>{const h=hostOf(u);return `<span class="inline-flex items-center justify-center rounded-lg text-white font-bold shrink-0" style="width:${sz}px;height:${sz}px;font-size:${Math.round(sz*.5)}px;background:hsl(${hue(h)} 55% 42%)">${esc((t||h).charAt(0).toUpperCase())}</span>`};
-const uvLoad=src=>new Promise((ok,no)=>{const s=document.createElement('script');s.src=src;s.onload=ok;s.onerror=()=>no(new Error('missing'));document.head.append(s)});
-const UVERR={file:'The proxy only works when Marine OS is served by the Ultraviolet server, not opened as a file.',sw:'This browser blocked service workers. Use HTTPS or localhost.',missing:'Proxy files were not found. Host Marine OS with the included Ultraviolet server.',swreg:'The proxy service worker could not start. Check that /sw.js and /sjsw.js exist on the server.',sjapi:'The Scramjet files on the server are a different version than this page expects. Switch the engine to Ultraviolet in Settings > Browser.'};
+const proxyScripts=new Map();
+function uvLoad(src){
+ if(proxyScripts.has(src))return proxyScripts.get(src);
+ const pending=new Promise((resolve,reject)=>{
+  const script=document.createElement('script');
+  const failed=()=>{clearTimeout(timer);script.remove();proxyScripts.delete(src);reject(new Error('missing'))};
+  const timer=setTimeout(failed,8000);
+  script.src=src;
+  script.onload=()=>{clearTimeout(timer);resolve()};
+  script.onerror=failed;
+  document.head.append(script);
+ });
+ proxyScripts.set(src,pending);
+ return pending;
+}
+const UVERR={file:'The proxy only works when Marine OS is served by the Ultraviolet server, not opened as a file.',sw:'This browser blocked service workers. Use HTTPS or localhost.',missing:'Browser files failed to load. Retry or switch engines in Settings.',swreg:'The proxy service worker could not start. Check that /sw.js and /sjsw.js exist on the server.',sjapi:'The Scramjet files on the server are a different version than this page expects. Switch the engine to Ultraviolet in Settings > Browser.'};
 const PX={name:'',label:'',enc:null,dec:null};let pxP=null,forceEng=null;
-const waitSW=reg=>{const w=reg.installing||reg.waiting;return w&&!reg.active?new Promise(r=>{w.addEventListener('statechange',()=>{if(w.state==='activated')r()});setTimeout(r,4000)}):Promise.resolve()};
+function waitSW(reg){
+ if(reg.active?.state==='activated')return Promise.resolve();
+ const worker=reg.installing||reg.waiting||reg.active;
+ if(!worker)return Promise.reject(new Error('swreg'));
+ return new Promise((resolve,reject)=>{
+  const finish=ok=>{clearTimeout(timer);worker.removeEventListener('statechange',check);ok?resolve():reject(new Error('swreg'))};
+  const check=()=>{if(worker.state==='activated')finish(true);else if(worker.state==='redundant')finish(false)};
+  const timer=setTimeout(()=>finish(false),8000);
+  worker.addEventListener('statechange',check);
+  check();
+ });
+}
 const wispURL=()=>(location.protocol==='https:'?'wss':'ws')+'://'+location.host+'/wisp/';
 async function setTransport(path){const c=new BareMux.BareMuxConnection('/baremux/worker.js');await c.setTransport(path,[{wisp:wispURL()}])}
-async function startUV(){await uvLoad('/uv/uv.bundle.js');await uvLoad('/uv/uv.config.js');await uvLoad('/baremux/index.js');
+async function startUV(){
+ await Promise.all([uvLoad('/uv/uv.bundle.js').then(()=>uvLoad('/uv/uv.config.js')),uvLoad('/baremux/index.js')]);
  let reg=null;for(const p of['/sw.js','/uv/sw.js']){try{reg=await navigator.serviceWorker.register(p,{scope:__uv$config.prefix});break}catch(e){}}
  if(!reg)throw new Error('swreg');await waitSW(reg);await setTransport('/epoxy/index.mjs');
  const pre=__uv$config.prefix;Object.assign(PX,{name:'uv',label:'Ultraviolet',enc:u=>pre+__uv$config.encodeUrl(u),dec:p=>p.startsWith(pre)?__uv$config.decodeUrl(p.slice(pre.length)):null})}
-async function startSJ(){await uvLoad('/baremux/index.js');await uvLoad('/scram/scramjet.all.js');if(typeof $scramjetLoadController!=='function')throw new Error('sjapi');
+async function startSJ(){await Promise.all([uvLoad('/baremux/index.js'),uvLoad('/scram/scramjet.all.js')]);if(typeof $scramjetLoadController!=='function')throw new Error('sjapi');
  const{ScramjetController}=$scramjetLoadController();const sj=new ScramjetController({files:{wasm:'/scram/scramjet.wasm.wasm',all:'/scram/scramjet.all.js',sync:'/scram/scramjet.sync.js'}});
  await sj.init();let reg;try{reg=await navigator.serviceWorker.register('/sjsw.js',{scope:'/scramjet/'})}catch(e){throw new Error('swreg')}
  await waitSW(reg);await setTransport('/libcurl/index.mjs');
@@ -1829,8 +1855,8 @@ async function startSJ(){await uvLoad('/baremux/index.js');await uvLoad('/scram/
 function proxyStart(){return pxP||(pxP=(async()=>{
  if(location.protocol==='file:')throw new Error('file');if(!navigator.serviceWorker)throw new Error('sw');
  const pref=forceEng||store.get('proxyEngine','auto');
- if(pref!=='uv'){try{await startSJ();return}catch(e){if(pref==='sj')throw e}}
- await startUV()})().catch(e=>{pxP=null;throw e}))}
+ if(pref==='sj')return startSJ();
+ try{await startUV()}catch(error){if(pref==='uv')throw error;await startSJ()}})().catch(e=>{pxP=null;throw e}))}
 function uvURL(q){q=q.trim();if(!q)return'';if(/^https?:\/\//i.test(q))return q;if(/^[\w-]+(\.[\w-]+)+(:\d+)?(\/\S*)?$/.test(q))return'https://'+q;return ENG[bEng][1]+encodeURIComponent(q)}
 const setStatus=(t,c)=>{const s=$('uvStatus');s.textContent=t;s.className='shrink-0 hidden sm:inline text-[11px] px-2 py-1 rounded-full '+(c||'bg-white/5 text-slate-400')};
 const uvNote=m=>{const n=$('uvNote');n.textContent=m||'';n.classList.toggle('hidden',!m)};
@@ -1852,7 +1878,7 @@ function syncBar(){const t=cur();if(!t)return;const a=$('uvAddress');if(document
 function startLoad(){const l=$('uvLoadFill');l.style.transition='none';l.style.width='0%';l.style.opacity='1';requestAnimationFrame(()=>{l.style.transition='width 8s cubic-bezier(.1,.6,.2,1)';l.style.width='85%'})}
 function endLoad(){const l=$('uvLoadFill');l.style.transition='width .2s';l.style.width='100%';setTimeout(()=>{l.style.opacity='0'},260)}
 async function uvGo(q,t){t=t||cur();const u=uvURL(q);if(!u||!t)return;setStatus('Connecting...','bg-amber-500/15 text-amber-300');uvNote('');
- try{await proxyStart();t.url=u;t.title=hostOf(u);t.f.src=PX.enc(u);t.loading=true;clearTimeout(t.loadT);if(PX.name==='sj'&&!forceEng&&store.get('proxyEngine','auto')==='auto'&&store.get('prefSettings',{}).autoProxyFallback!==false)t.loadT=setTimeout(()=>{if(t.loading){forceEng='uv';pxP=null;PX.enc=null;uvGo(t.url,t)}},20000);t.f.classList.toggle('hidden',t.id!==curId);if(t.id===curId)startLoad();setStatus('Proxied · '+PX.label,'bg-emerald-500/15 text-emerald-300');renderTabs();syncBar()}
+ try{await proxyStart();t.url=u;t.title=hostOf(u);t.f.src=PX.enc(u);t.loading=true;clearTimeout(t.loadT);if(!forceEng&&store.get('proxyEngine','auto')==='auto'&&store.get('prefSettings',{}).autoProxyFallback!==false)t.loadT=setTimeout(()=>{if(t.loading){forceEng=PX.name==='uv'?'sj':'uv';pxP=null;PX.enc=null;uvGo(t.url,t)}},12000);t.f.classList.toggle('hidden',t.id!==curId);if(t.id===curId)startLoad();setStatus('Proxied · '+PX.label,'bg-emerald-500/15 text-emerald-300');renderTabs();syncBar()}
  catch(e){setStatus('Offline','bg-red-500/15 text-red-300');t.url='';uvNote(UVERR[e.message]||('Proxy error: '+e.message));pickTab(t.id)}}
 function pageProblem(t){try{const d=t.f.contentDocument,txt=((d.body&&d.body.innerText)||'').trim();
  if(!txt&&!(d.body&&d.body.querySelector('img,canvas,video,iframe,svg')))return'The page loaded but it is blank.';
@@ -1894,7 +1920,7 @@ $('uvMenu').addEventListener('click',e=>{const b=e.target.closest('[data-uvact]'
 document.addEventListener('mousedown',e=>{if(!e.target.closest('#uvMenu,#uvMenuBtn'))$('uvMenu').classList.add('hidden')});
 document.addEventListener('keydown',e=>{if(active!=='browserWindow'||!e.altKey)return;const k=e.key.toLowerCase();
  if(k==='t'){e.preventDefault();newTab()}else if(k==='w'){e.preventDefault();closeTab(curId)}else if(k==='l'){e.preventDefault();$('uvAddress').focus()}});
-$('bProxy').value=store.get('proxyEngine','auto');$('bProxy').onchange=e=>{store.set('proxyEngine',e.target.value);pxP=null;PX.enc=null;setStatus('Engine changed. Reload your pages.','bg-amber-500/15 text-amber-300')};
+$('bProxy').value=store.get('proxyEngine','auto');$('bProxy').onchange=e=>{store.set('proxyEngine',e.target.value);forceEng=null;pxP=null;PX.enc=null;setStatus('Engine changed. Reload your pages.','bg-amber-500/15 text-amber-300')};
 $('bEngine').value=bEng;$('bEngine').onchange=e=>{bEng=e.target.value;store.set('uvEngine',bEng)};
 $('toggleBookBar').checked=bBar;$('toggleBookBar').onchange=e=>{bBar=e.target.checked;store.set('uvBar',bBar);renderBookBar()};
 $('bClearHist').onclick=()=>{bHist.length=0;saveB();renderNewPage()};
@@ -2138,7 +2164,7 @@ togglePref('gaming','Game player','autoFullscreen','Open games in fullscreen','R
 rangePref('gaming','Game player','gameVolume','Game volume','Set volume for accessible audio and video in games.','100',0,100,5,'%');
 togglePref('gaming','Game player','gameMuted','Mute games by default','Mute game audio and video when the player can access it.',false);
 togglePref('gaming','Game player','showGameLoader','Show the game loading screen','Display the loading indicator while a game starts.',true);
-togglePref('gaming','Game player','autoProxyFallback','Automatically retry with the backup engine','Switch from Scramjet to Ultraviolet after a loading timeout.',true);
+togglePref('gaming','Game player','autoProxyFallback','Automatically retry with the backup engine','Try the other engine if a page stalls.',true);
 togglePref('gaming','Game player','escClosesGame','Escape closes the game player','Allow Escape to close the game dialog.',true);
 rangePref('gaming','Game player','gameZoom','Game player zoom','Scale the embedded game frame.','100',70,130,5,'%');
 
@@ -3752,7 +3778,7 @@ body.prefs-wallpaper-abyss #lockScreenBg,body.prefs-wallpaper-kelp #lockScreenBg
 </script>
 <script defer src="/marine-enhancements.js?v=20261217-covers"></script>
 <script defer src="/marine-suite.js"></script>
-<script defer src="/marine-games.js?v=20261217-player2"></script>
+<script defer src="/marine-games.js?v=20261217-desktop3"></script>
 <style id="marine-clock-browser-fit">
 /* Keep clock digits and top-bar layout from shifting as time changes. */
 #osClock:not([hidden]){display:inline-block;box-sizing:content-box;flex:0 0 auto;width:9ch;min-width:9ch;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}

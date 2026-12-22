@@ -70,7 +70,7 @@
     'body.prefs-light .mgc-search,body.prefs-light .mgc-tabs,body.prefs-light .mgc-select{background:#fff;border-color:rgba(26,55,48,.14);color:#31433e}body.prefs-light .mgc-search input{color:#243531}' +
     'body.prefs-light .mgc-card{background:#fff;border-color:rgba(26,55,48,.13)}body.prefs-light .mgc-name{color:#253532}body.prefs-light .mgc-tab{color:#5b6e68}body.prefs-light .mgc-tab.active{background:#e4f2ed;color:#17493c}' +
     '@media(max-width:1050px){.mgc-grid{grid-template-columns:repeat(4,minmax(0,1fr))}.mgc-toolbar{align-items:flex-start;flex-wrap:wrap}.mgc-filters{margin-left:auto;flex:1}.mgc-search{min-width:230px}}' +
-    '@media(max-width:700px){.mgc-header{padding:13px}.mgc-titleline{align-items:flex-start;flex-direction:column;gap:10px;margin-bottom:12px}.mgc-search{width:100%;max-width:none;min-width:0}.mgc-toolbar{display:grid;grid-template-columns:1fr;gap:9px}.mgc-tabs{width:max-content;max-width:100%;overflow:auto}.mgc-filters{display:grid;grid-template-columns:1fr 1fr;width:100%;margin:0}.mgc-select{min-width:0;width:100%}.mgc-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.mgc-scroll{padding:12px 13px 24px}}' +
+    '@media(max-width:700px){.mgc-header{padding:13px}.mgc-titleline{align-items:flex-start;flex-direction:column;gap:10px;margin-bottom:12px}.mgc-search{width:100%;max-width:none;min-width:0;flex:none}.mgc-toolbar{display:grid;grid-template-columns:1fr;gap:9px}.mgc-tabs{width:max-content;max-width:100%;overflow:auto}.mgc-filters{display:grid;grid-template-columns:1fr 1fr;width:100%;margin:0}.mgc-select{min-width:0;width:100%}.mgc-grid{grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.mgc-scroll{padding:12px 13px 24px}}' +
     '@media(max-width:440px){.mgc-titleblock h2{font-size:23px}.mgc-tab{padding:0 10px}.mgc-grid{grid-template-columns:repeat(2,minmax(0,1fr));gap:9px}.mgc-card-meta{padding:8px}.mgc-name{font-size:11px}}';
   style.textContent += `
     body.marine-app-fullscreen #osTopBar,
@@ -308,7 +308,7 @@
     if (renderedRangeKey === rangeKey) return;
     renderedRangeKey = rangeKey;
 
-    visibleLabel.textContent = list.length.toLocaleString() + (state.query || state.genre !== 'all' ? ' matches' : ' games');
+    visibleLabel.textContent = list.length.toLocaleString() + (state.query || state.genre !== 'all' ? (list.length === 1 ? ' match' : ' matches') : ' games');
 
     // Keep overlapping buttons attached through pointerdown, scrolling and click.
     if (!mounted.size) grid.replaceChildren();

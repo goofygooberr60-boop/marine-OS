@@ -28,6 +28,14 @@
       "destination": "/api/server?__marine_path=/epoxy/:path*"
     },
     {
+      "source": "/scram/:path*",
+      "destination": "/api/server?__marine_path=/scram/:path*"
+    },
+    {
+      "source": "/libcurl/:path*",
+      "destination": "/api/server?__marine_path=/libcurl/:path*"
+    },
+    {
       "source": "/baremux/:path*",
       "destination": "/api/server?__marine_path=/baremux/:path*"
     },
