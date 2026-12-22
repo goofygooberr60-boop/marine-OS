@@ -1,5 +1,6 @@
 import { Readable } from "node:stream";
 
+const PLAYER_HOST = "marine-os-player-limsgames.vercel.app";
 const HOST = "marine-os-main.vercel.app";
 const ROOT = "https://raw.githubusercontent.com/";
 const MIME = {
@@ -38,6 +39,7 @@ function resolveSource(parts) {
     return { provider:"catalog", url:ROOT + "gn-math/assets/main/zones.json", ext:".json" };
   }
   if (parts[0] === "gn-math" && parts.length > 1) {
+    if (/^(?:205|294|312|544|659|720|871)(?:-|\.)/i.test(parts[1])) return null;
     return { provider:"gn-math", url:ROOT + "gn-math/html/main/" + parts.slice(1).map(encodeURIComponent).join("/"), ext:extension(parts) };
   }
   if (parts[0] === "gn-covers" && parts.length > 1) {
@@ -57,8 +59,11 @@ function extension(parts) {
 
 function rewriteHtml(source, provider) {
   let html = source;
-  html = html.replace(/<base\b[^>]*>/gi, "");
-  html = html.replace(/<meta\b[^>]*http-equiv\s*=\s*["']?(?:x-frame-options|content-security-policy)["']?[^>]*>/gi, "");
+  // Preserve the game's base URL. Relative scripts, art and audio depend on it.
+  // Remove catalog-wide ad injectors and analytics without altering game scripts.
+  html = html.replace(/<script\b[^>]*\bdata-r=["'](?:c7a94e|19cc42)["'][^>]*>[\s\S]*?<\/script\s*>/gi, "");
+  html = html.replace(/<script\b[^>]*\bsrc=["']https:\/\/www\.googletagmanager\.com\/gtag\/js[^"']*["'][^>]*>[\s\S]*?<\/script\s*>/gi, "");
+  html = html.replace(/<script[^>]*>\s*window\.dataLayer\s*=[^<]*?gtag\([^<]*?<\/script\s*>/gi, "");
   if (provider === "gn-math") {
     html = html.replaceAll("https://raw.githubusercontent.com/gn-math/html/main/", "/game-content/gn-math/");
     html = html.replaceAll("https://cdn.jsdelivr.net/gh/gn-math/html@main/", "/game-content/gn-math/");
@@ -99,6 +104,15 @@ export default async function handler(req, res) {
     return;
   }
 
+  const isPage = [".html", ".htm", ".svg"].includes(source.ext);
+  if (isPage && process.env.VERCEL && req.headers.host !== PLAYER_HOST) {
+    res.setHeader("Location", "https://" + PLAYER_HOST + "/game-content/" + parts.map(encodeURIComponent).join("/"));
+    res.setHeader("Cache-Control", "no-store");
+    res.statusCode = 307;
+    res.end();
+    return;
+  }
+
   try {
     const headers = { "User-Agent":"MarineOS game catalog (public upstream assets)", "Accept-Encoding":"identity" };
     if (req.headers.range && /^bytes=\d*-\d*$/.test(req.headers.range)) headers.Range = req.headers.range;
@@ -130,9 +144,9 @@ export default async function handler(req, res) {
     res.setHeader("Cross-Origin-Resource-Policy", "cross-origin");
     res.setHeader("Accept-Ranges", "bytes");
     if (upstream.headers.has("content-range")) res.setHeader("Content-Range", upstream.headers.get("content-range"));
-    if (upstream.headers.has("content-length") && !ext.endsWith("html")) res.setHeader("Content-Length", upstream.headers.get("content-length"));
+    if (upstream.headers.has("content-length") && !isPage) res.setHeader("Content-Length", upstream.headers.get("content-length"));
     if (ext === ".html" || ext === ".htm") {
-      res.setHeader("Content-Security-Policy", "frame-ancestors *");
+      res.setHeader("Content-Security-Policy", "frame-ancestors 'self' https://" + HOST + " https://" + PLAYER_HOST);
       const html = rewriteHtml(await upstream.text(), source.provider);
       res.end(req.method === "HEAD" ? undefined : html);
       return;

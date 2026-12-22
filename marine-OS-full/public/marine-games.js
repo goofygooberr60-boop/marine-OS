@@ -3,7 +3,12 @@
   const root = document.getElementById('marineGameCenterRoot');
   if (!root) return;
 
-  const GAME_ORIGIN = 'https://marine-os-main-git-main-limsgames.vercel.app';
+  const GAME_ORIGIN = 'https://marine-os-player-limsgames.vercel.app';
+  // Never run third-party games on the same origin as the desktop.
+  if (location.origin === GAME_ORIGIN) {
+    location.replace('https://marine-os-main.vercel.app/');
+    return;
+  }
   const GAME_ROOT = GAME_ORIGIN + '/game-content/';
   const GN_SOURCE = 'https://github.com/gn-math';
   const GN_HTML_SOURCE = 'https://github.com/gn-math/html';
@@ -14,7 +19,7 @@
   const VIRTUAL_OVERSCAN_ROWS = 1;
   const gameWindow = root.closest('.os-window');
   const lockScreen = document.getElementById('lockScreen');
-  const FRAME_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-pointer-lock allow-popups allow-popups-to-escape-sandbox allow-downloads';
+  const FRAME_SANDBOX = 'allow-scripts allow-same-origin allow-forms allow-pointer-lock';
   const safeText = value => String(value == null ? '' : value).trim();
   const state = { section: 'all', query: '', sort: 'featured', genre: 'all', gn: [], seraph: [], gnStatus: 'idle', seraphStatus: 'idle' };
 
@@ -369,7 +374,7 @@
   function openGame(game) {
     if (!game || !game.url) return;
     const target = new URL(game.url);
-    if (target.protocol !== 'https:' || target.hostname !== new URL(GAME_ORIGIN).hostname) return;
+    if (target.origin !== GAME_ORIGIN || !target.pathname.startsWith('/game-content/')) return;
     currentGame = game;
     const token = ++launchVersion;
     window.__marineCurrentGameLaunch = { title: game.name, url: target.href, proxy: false };
@@ -401,7 +406,10 @@
     else frame.src = target.href;
   }
 
+  const excludedIds = new Set([205,294,312,544,659,720,871]);
+  const excludedTitle = /\b(?:gambl\w*|black\s?jack|casino|poker|roulette|sportsbook|betting|slot machine|plinko)\b/i;
   function normalizeGn(row) {
+    if (row && (excludedIds.has(Number(row.id)) || excludedTitle.test(row.name))) return null;
     if (!row || Number(row.id) === -1 || !safeText(row.name) || !safeText(row.url)) return null;
     try {
       const original = safeText(row.url).replace(/\{HTML_URL\}/g, 'https://raw.githubusercontent.com/gn-math/html/main')
@@ -452,7 +460,7 @@
       if (!response.ok) throw new Error('Seraph catalog request failed (' + response.status + ')');
       const rows = await response.json();
       state.seraph = Array.isArray(rows) ? rows.map(row => {
-        if (!row || !safeText(row.name) || !safeText(row.path) || !validPath(row.path)) return null;
+        if (!row || excludedTitle.test(row.name) || !safeText(row.name) || !safeText(row.path) || !validPath(row.path)) return null;
         if (!row.path.endsWith('/index.html')) return null;
         const image = safeText(row.image || '');
         const imageName = image.replace(/^https:\/\/raw\.githubusercontent\.com\/a456pur\/seraph\/main\/images\/thumbnails\//, '');
