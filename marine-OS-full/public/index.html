@@ -2071,8 +2071,9 @@ async function loadThrough(url,mustMatch){
     const title=doc.title.trim();
     const body=doc.body.innerText.replace(/\s+/g,' ').trim();
     if(!body){last='empty page';return}
-    if(mustMatch&&!mustMatch.test(body)){last='expected text missing';return}
-    if(/^(?:error|access denied|just a moment|unusual traffic|failed to load|request blocked)/i.test(title+' '+body.slice(0,120))){last='request blocked';return}
+    const page=title+' '+body;
+    if(/^(?:error|access denied|just a moment|unusual traffic|failed to load|request blocked|attention required)/i.test(page.trim())){last='request blocked';return}
+    if(mustMatch&&!mustMatch.test(page)){last='unexpected page ('+(title||'untitled').slice(0,52)+')';return}
     if(body.length<40&&!doc.querySelector('main,article,form')){last='incomplete page';return}
     const elapsed=((performance.now()-started)/1000).toFixed(1);
     finish('ok ('+elapsed+'s) "'+(title||body).slice(0,40)+'"');
