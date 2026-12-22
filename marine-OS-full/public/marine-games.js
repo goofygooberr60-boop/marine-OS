@@ -519,7 +519,10 @@
     exitFullscreen.hidden = !isFullscreen;
     exitFullscreen.style.opacity = isFullscreen ? '1' : '0';
     exitFullscreen.style.pointerEvents = isFullscreen ? 'auto' : 'none';
-    if (!isFullscreen) { clearTimeout(fullscreenHideTimer); document.body.classList.remove('marine-fullscreen-controls'); }
+    if (!isFullscreen) {
+      clearTimeout(fullscreenHideTimer);
+      document.body.classList.toggle('marine-fullscreen-controls', false);
+    }
   }
   function trackFullscreenPointer(event) {
     if (!document.body.classList.contains('marine-app-fullscreen')) return;
@@ -528,27 +531,36 @@
     if (event.clientY <= 18 || (header && header.contains(event.target))) {
       clearTimeout(fullscreenHideTimer);
       document.body.classList.add('marine-fullscreen-controls');
-    } else {
+    } else if (document.body.classList.contains('marine-fullscreen-controls')) {
       clearTimeout(fullscreenHideTimer);
-      fullscreenHideTimer = setTimeout(() => document.body.classList.remove('marine-fullscreen-controls'), 220);
+      fullscreenHideTimer = setTimeout(() => document.body.classList.toggle('marine-fullscreen-controls', false), 220);
     }
   }
   document.addEventListener('mousemove', trackFullscreenPointer, { passive: true });
   document.addEventListener('pointerdown', trackFullscreenPointer, { passive: true });
+  // Only the active app's window affects fullscreen. Never observe the body
+  // classes written by refreshFullscreen: that can starve input and painting.
   const windowObserver = new MutationObserver(refreshFullscreen);
-  windowObserver.observe(document.body, { subtree: true, attributes: true, attributeFilter: ['class', 'data-marine-snap'] });
+  function observeActiveWindow() {
+    windowObserver.disconnect();
+    const current = typeof active === 'string' ? document.getElementById(active) : null;
+    if (current && current.matches('.os-window')) {
+      windowObserver.observe(current, { attributeFilter: ['class', 'data-marine-snap'] });
+    }
+    refreshFullscreen();
+  }
   if (typeof setActive === 'function' && !window.__marineFullscreenActiveHook) {
     const setActiveBeforeFullscreen = setActive;
     setActive = function(id) {
       const result = setActiveBeforeFullscreen.apply(this, arguments);
-      requestAnimationFrame(refreshFullscreen);
+      observeActiveWindow();
       return result;
     };
     window.__marineFullscreenActiveHook = true;
   }
   window.addEventListener('resize', refreshFullscreen);
   window.addEventListener('focus', refreshFullscreen);
-  refreshFullscreen();
+  observeActiveWindow();
   const socialHosts = new Set(['youtube.com','www.youtube.com','youtu.be','www.tiktok.com','tiktok.com','vm.tiktok.com','www.instagram.com','instagram.com']);
   window.marineOpenSocialApp = async function(name, url) {
     let target;
