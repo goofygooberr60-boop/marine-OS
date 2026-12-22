@@ -170,7 +170,12 @@
   addExternalButton();const genericFrame=byId('genericAppIframe'),genericButton=byId('marineExternalOpen'),genericLoader=addGenericLoader();let genericToken=0;
   if(genericFrame&&genericLoader){genericFrame.setAttribute('allow','autoplay; fullscreen; encrypted-media; picture-in-picture');genericFrame.addEventListener('load',()=>{genericLoader.hidden=true})}
   const originalOpenGeneric=typeof window.openGeneric==='function'?window.openGeneric:null;
-  function openTool(tool){if(!tool)return;if(tool.proxy&&tool.url&&typeof window.marineOpenSocialApp==='function'){window.marineOpenSocialApp(tool.name,tool.url).catch(error=>{if(typeof toast==='function')toast('Could not open app',error&&error.message?error.message:'Proxy unavailable','fa-solid fa-triangle-exclamation')});return}if(typeof window.openGeneric==='function')window.openGeneric(tool.name,tool.icon||'fa-solid fa-globe',tool.url||null,tool.html||null);else if(typeof openGeneric==='function')openGeneric(tool.name,tool.icon||'fa-solid fa-globe',tool.url||null,tool.html||null)}
+  function openTool(tool){if(!tool)return;
+    if(tool.customApp||(tool.socialApp&&!tool.proxy)){
+      if(validWebUrl(tool.url))window.open(tool.url,'_blank','noopener,noreferrer');
+      return;
+    }
+    if(tool.proxy&&tool.url&&typeof window.marineOpenSocialApp==='function'){window.marineOpenSocialApp(tool.name,tool.url).catch(error=>{if(typeof toast==='function')toast('Could not open app',error&&error.message?error.message:'Proxy unavailable','fa-solid fa-triangle-exclamation')});return}if(typeof window.openGeneric==='function')window.openGeneric(tool.name,tool.icon||'fa-solid fa-globe',tool.url||null,tool.html||null);else if(typeof openGeneric==='function')openGeneric(tool.name,tool.icon||'fa-solid fa-globe',tool.url||null,tool.html||null)}
   window.marineOpenTool=openTool;
   if(originalOpenGeneric&&!window.__marineOpenGenericWrap){window.openGeneric=function(name,icon,url,html){genericToken++;const token=genericToken;addExternalButton();addGenericLoader();const button=byId('marineExternalOpen'),loader=byId('marineGenericLoader'),frame=byId('genericAppIframe');if(button){button.classList.toggle('hidden',!url);button.dataset.url=url||''}if(loader){loader.hidden=!url;const title=byId('marineGenericLoaderTitle'),text=byId('marineGenericLoaderText');if(title)title.textContent='Opening '+plain(name,44)+'…';if(text)text.textContent='If this site does not appear, use Open in new tab.'}const result=originalOpenGeneric.apply(this,arguments);if(url&&loader)setTimeout(()=>{if(token===genericToken&&loader.isConnected&&!frame.getAttribute('srcdoc'))loader.hidden=true},12000);return result};window.__marineOpenGenericWrap=true}
 
@@ -182,19 +187,110 @@
   byId('mqpDetailExternal').onclick=()=>{if(selectedDetail&&selectedDetail.url)window.open(selectedDetail.url,'_blank','noopener,noreferrer')};
   byId('mqpDetailRemove').onclick=()=>{if(!selectedDetail||!selectedDetail.customApp)return;if(!confirm('Remove this app shortcut from Marine OS? This does not delete data held by the website.'))return;const name=selectedDetail.name,next=(Array.isArray(safeRead(customAppKey,[]))?safeRead(customAppKey,[]):[]).filter(item=>item.name!==name);safeWrite(customAppKey,next);for(let i=TOOLS.length-1;i>=0;i--)if(TOOLS[i].customApp&&TOOLS[i].name===name)TOOLS.splice(i,1);appDetail.classList.remove('open');renderAppStore();renderCommunityApps();try{if(typeof window.marineStartRender==='function')window.marineStartRender()}catch(_){}};
   function showDetails(item){selectedDetail=item;byId('mqpDetailTitle').textContent=item.name;byId('mqpDetailDescription').textContent=item.description||'A Marine OS app.';const badge=byId('mqpDetailBadge');badge.textContent=item.customApp||item.external?'External · not reviewed':'Marine OS built-in';badge.classList.toggle('external',!!(item.customApp||item.external));byId('mqpDetailHost').textContent=item.url?'Website: '+new URL(item.url).hostname:'';byId('mqpDetailPrivacy').textContent=item.url?'This app loads a website outside Marine OS. The website controls its own sign-in and data. Marine OS cannot read or clear the website’s account data.':'This built-in app saves its content in this browser. Clearing browser data may remove it.';byId('mqpDetailExternal').hidden=!item.url;byId('mqpDetailRemove').hidden=!item.customApp;appDetail.classList.add('open');byId('mqpDetailClose').focus()}
-  const socialApps=[
-    {name:'YouTube',url:'https://www.youtube.com/',image:'https://cdn.simpleicons.org/youtube/FF0000',icon:'fa-solid fa-play',description:'Video site, opened through the Marine OS proxy.',proxy:true,socialApp:true,community:true},
-    {name:'TikTok',url:'https://www.tiktok.com/',image:'https://cdn.simpleicons.org/tiktok/111111',icon:'fa-solid fa-music',description:'Short videos, opened through the Marine OS proxy.',proxy:true,socialApp:true,community:true},
-    {name:'Instagram',url:'https://www.instagram.com/',image:'https://cdn.simpleicons.org/instagram/E4405F',icon:'fa-solid fa-camera',description:'Photos and reels, opened through the Marine OS proxy.',proxy:true,socialApp:true,community:true}
-  ];
-  socialApps.forEach(app=>{if(!TOOLS.some(tool=>tool.name===app.name))TOOLS.push(app)});
-  function appRecord(tool){return{name:tool.name,icon:tool.icon||'fa-solid fa-globe',image:tool.image||'',proxy:!!tool.proxy,description:tool.description||'A built-in Marine OS utility.',url:tool.url||'',customApp:!!tool.customApp,external:!!tool.url,launch:()=>openTool(tool)}}
-  function gameRecords(){try{return typeof catalog==='function'?catalog().map(game=>({name:game.name,icon:game.icon||'fa-solid fa-gamepad',image:game.image||'',gameCover:true,description:'An external app from the current Embed Catalog.',url:game.url,external:true,launch:()=>launchGame(game.name,game.url,game.proxy)})):[]}catch(_){return[]}}
-  function createAppCard(item){const card=document.createElement('article');card.className='mqp-card mqp-app-card store-app-card';const top=document.createElement('div');top.className='mqp-app-icon';if(item.image){top.style.background='rgba(255,255,255,.92)';const image=document.createElement('img');image.src=item.image;image.alt=item.name+' logo';image.loading='lazy';image.referrerPolicy='no-referrer';image.style.cssText=item.gameCover?'width:100%;height:100%;object-fit:cover;border-radius:inherit':'width:34px;height:34px;object-fit:contain';image.onerror=()=>{image.remove();const icon=document.createElement('i');icon.className=item.icon;top.append(icon)};top.append(image)}else{const icon=document.createElement('i');icon.className=item.icon;top.append(icon)}const title=document.createElement('strong');title.textContent=item.name;const badge=document.createElement('span');badge.className='mqp-muted';badge.style.cssText='font-size:11px;min-height:16px';badge.textContent=item.proxy?'Full screen · proxy':item.customApp?'Website app':item.external?'Game':'Built in';const launch=document.createElement('button');launch.className='mqp-btn';launch.type='button';launch.textContent='Open';launch.onclick=item.launch;card.append(top,title,badge,launch);return card}
-  function renderAppStore(){const system=byId('storeSystemApps');if(!system)return;const query=(byId('storeSearch')?.value||'').trim().toLowerCase();system.replaceChildren();let items=TOOLS.filter(tool=>!tool.community).map(appRecord).concat(gameRecords());items=items.filter(item=>(item.name+' '+item.description).toLowerCase().includes(query));if(!items.length){const empty=document.createElement('p');empty.className='mqp-muted';empty.textContent='No apps match that search.';system.append(empty)}else items.forEach(item=>system.append(createAppCard(item)));const label=document.querySelector('.store-tab-btn');if(label)label.textContent='Marine Apps ('+items.length+')'}
-  function renderCommunityApps(){const host=byId('storeCommunityApps');if(!host)return;host.replaceChildren();const shell=document.createElement('div');shell.className='mqp-card';shell.style.cssText='grid-column:1/-1;padding:16px';const heading=document.createElement('h2');heading.textContent='Add a website app';heading.style.margin='0 0 5px';const note=document.createElement('p');note.className='mqp-muted';note.textContent='YouTube, TikTok, and Instagram open in a full-screen proxied browser. Right-click a card to add it to your panel.';const form=document.createElement('form');form.className='row';form.style.alignItems='end';const nameWrap=document.createElement('label');nameWrap.style.flex='1';nameWrap.textContent='App name';const name=document.createElement('input');name.className='mqp-input';name.maxLength=40;name.placeholder='Example: My class site';name.required=true;nameWrap.append(name);const urlWrap=document.createElement('label');urlWrap.style.flex='2';urlWrap.textContent='Website address';const url=document.createElement('input');url.className='mqp-input';url.type='url';url.placeholder='https://example.com';url.required=true;urlWrap.append(url);const iconWrap=document.createElement('label');iconWrap.textContent='Icon';const icon=document.createElement('select');icon.className='mqp-select';[['fa-solid fa-globe','Website'],['fa-solid fa-gamepad','Game'],['fa-solid fa-book','Book'],['fa-solid fa-code','Code']].forEach(value=>{const option=document.createElement('option');option.value=value[0];option.textContent=value[1];icon.append(option)});iconWrap.append(icon);const add=document.createElement('button');add.type='submit';add.className='mqp-btn';add.textContent='Add app';const message=document.createElement('p');message.className='mqp-muted';message.style.cssText='grid-column:1/-1;margin:8px 0 0';message.setAttribute('aria-live','polite');form.append(nameWrap,urlWrap,iconWrap,add,message);form.addEventListener('submit',event=>{event.preventDefault();const appName=plain(name.value,40),appUrl=url.value.trim();if(!appName||!validWebUrl(appUrl)){message.textContent='Enter a name and a valid http or https website address.';return}if(TOOLS.some(tool=>tool.name.toLowerCase()===appName.toLowerCase())){message.textContent='An app with that name already exists.';return}const next=Array.isArray(safeRead(customAppKey,[]))?safeRead(customAppKey,[]):[];if(next.length>=30){message.textContent='You can save up to 30 website apps.';return}const entry={name:appName,url:new URL(appUrl).href,icon:icon.value};next.push(entry);safeWrite(customAppKey,next);const tool={name:entry.name,url:entry.url,icon:entry.icon,description:'A website you added to your Marine OS app list.',community:true,customApp:true};TOOLS.push(tool);name.value='';url.value='';message.textContent='Added to Start search and the Community Apps list.';renderAppStore();renderCommunityApps();try{if(typeof window.marineStartRender==='function')window.marineStartRender()}catch(_){}toast('App added',entry.name+' is ready in Start search.','fa-globe')});shell.append(heading,note,form);host.append(shell);const apps=TOOLS.filter(tool=>tool.socialApp||tool.customApp);if(!apps.length){const empty=document.createElement('p');empty.className='mqp-muted';empty.style.gridColumn='1/-1';empty.textContent='Your web apps will appear here.';host.append(empty);return}apps.forEach(tool=>host.append(createAppCard(appRecord(tool))))}
+  const socialApps = [["YouTube","https://www.youtube.com/",true],
+    ["TikTok","https://www.tiktok.com/",true],
+    ["Instagram","https://www.instagram.com/",true],
+    ["Facebook","https://www.facebook.com/",true],
+    ["Reddit","https://www.reddit.com/",true],
+    ["Spotify","https://open.spotify.com/",false],
+    ["Discord","https://discord.com/",false],
+    ["Twitch","https://www.twitch.tv/",false],
+    ["Pinterest","https://www.pinterest.com/",false],
+    ["SoundCloud","https://soundcloud.com/",false],
+    ["Canva","https://www.canva.com/",false],
+    ["Figma","https://www.figma.com/",false],
+    ["Google Maps","https://maps.google.com/",false],
+    ["Google Drive","https://drive.google.com/",false],
+    ["Google Docs","https://docs.google.com/",false],
+    ["Gmail","https://mail.google.com/",false],
+    ["Google Meet","https://meet.google.com/",false],
+    ["Google Translate","https://translate.google.com/",false],
+    ["Wikipedia","https://www.wikipedia.org/",false],
+    ["GitHub","https://github.com/",false],
+    ["Duolingo","https://www.duolingo.com/",false]].map(([name,url,proxy])=>({
+    name,url,proxy,image:window.marineArt?.[name]||'',icon:'fa-solid fa-globe',
+    description:proxy?'Open in Marine OS':'Open the official website in a new tab',
+    socialApp:true,community:false
+  }));
+  for(const app of socialApps){
+    const existing=TOOLS.findIndex(t=>t.name.toLowerCase()===app.name.toLowerCase());
+    if(existing<0) TOOLS.push(app);
+    else if(TOOLS[existing].customApp) TOOLS[existing].name+=' (saved)';
+    if(existing>=0&&!TOOLS.some(t=>t.name===app.name))TOOLS.push(app);
+  }
+  function appRecord(tool){
+    return {...tool,external:true,launch:()=>openTool(tool)};
+  }
+  function gameRecords(){
+    return catalog().map(game=>({...game,gameCover:true,external:true,
+      launch:()=>window.marineLaunchTile(game)}));
+  }
+  function createAppCard(item){
+    const button=document.createElement('button');
+    button.type='button';
+    button.className='market-tile';
+    button.dataset.marineKey=(item.gameCover?'game:':'tool:')+encodeURIComponent(item.name);
+    button.setAttribute('aria-label',item.name);
+    const external=item.socialApp&&!item.proxy||item.name==='Roblox'||item.customApp;
+    button.title=item.name+(external?' · Opens in a new tab':'');
+    const tile=document.createElement('span');
+    tile.className='market-icon';
+    tile.dataset.app=item.name;
+    if(item.gameCover&&item.name!=='Roblox')tile.classList.add('is-cover');
+    const fallback=()=>{
+      const icon=document.createElement('i');
+      icon.className=item.icon||'fa-solid fa-globe';
+      icon.setAttribute('aria-hidden','true');
+      tile.replaceChildren(icon);
+    };
+    if(item.image){
+      const img=document.createElement('img');
+      img.alt='';img.decoding='async';img.loading='lazy';img.draggable=false;
+      img.referrerPolicy='no-referrer';img.onerror=fallback;
+      img.src=item.image;tile.append(img);
+    }else fallback();
+    const name=document.createElement('span');
+    name.className='market-name';name.textContent=item.name;
+    button.append(tile,name);
+    button.addEventListener('click',item.launch);
+    return button;
+  }
+  function addSection(host,title,entries){
+    if(!entries.length)return;
+    const group=document.createElement('section');
+    group.className='market-section';
+    const label=document.createElement('h2');
+    label.textContent=title;
+    const count=document.createElement('span');
+    count.textContent=String(entries.length);
+    label.append(count);
+    const row=document.createElement('div');
+    row.className='market-grid';
+    for(const entry of entries)row.append(createAppCard(entry));
+    group.append(label,row);host.append(group);
+  }
+  function renderAppStore(){
+    const host=byId('storeSystemApps');if(!host)return;
+    const term=byId('storeSearch').value.trim().toLowerCase();
+    const matches=item=>item.name.toLowerCase().includes(term);
+    const apps=socialApps.map(appRecord);
+    const custom=TOOLS.filter(t=>t.customApp).map(appRecord);
+    const games=gameRecords();
+    const results=document.createDocumentFragment();
+    addSection(results,'Popular',apps.slice(0,7).filter(matches));
+    addSection(results,'Games',games.filter(matches));
+    addSection(results,'My web apps',custom.filter(matches));
+    addSection(results,'More apps',apps.slice(7).filter(matches));
+    if(!results.childNodes.length){
+      const empty=document.createElement('p');empty.className='market-empty';
+      empty.textContent='No apps found. Try another name or add a website under My web apps.';
+      results.append(empty);
+    }
+    host.replaceChildren(results);
+  }
+  function renderCommunityApps(){const host=byId('storeCommunityApps');if(!host)return;host.replaceChildren();const shell=document.createElement('div');shell.className='mqp-card';shell.style.cssText='grid-column:1/-1;padding:16px';const heading=document.createElement('h2');heading.textContent='Add a website app';heading.style.margin='0 0 5px';const note=document.createElement('p');note.className='mqp-muted';note.textContent='Saved sites appear in Explore. Right-click an icon to pin it to your dock.';const form=document.createElement('form');form.className='row';form.style.alignItems='end';const nameWrap=document.createElement('label');nameWrap.style.flex='1';nameWrap.textContent='App name';const name=document.createElement('input');name.className='mqp-input';name.maxLength=40;name.placeholder='My website';name.required=true;nameWrap.append(name);const urlWrap=document.createElement('label');urlWrap.style.flex='2';urlWrap.textContent='Website address';const url=document.createElement('input');url.className='mqp-input';url.type='url';url.placeholder='https://example.com';url.required=true;urlWrap.append(url);const iconWrap=document.createElement('label');iconWrap.textContent='Icon';const icon=document.createElement('select');icon.className='mqp-select';[['fa-solid fa-globe','Website'],['fa-solid fa-gamepad','Game'],['fa-solid fa-book','Book'],['fa-solid fa-code','Code']].forEach(value=>{const option=document.createElement('option');option.value=value[0];option.textContent=value[1];icon.append(option)});iconWrap.append(icon);const add=document.createElement('button');add.type='submit';add.className='mqp-btn';add.textContent='Add app';const message=document.createElement('p');message.className='mqp-muted';message.style.cssText='grid-column:1/-1;margin:8px 0 0';message.setAttribute('aria-live','polite');form.append(nameWrap,urlWrap,iconWrap,add,message);form.addEventListener('submit',event=>{event.preventDefault();const appName=plain(name.value,40),appUrl=url.value.trim();if(!appName||!validWebUrl(appUrl)){message.textContent='Enter a name and a valid http or https website address.';return}if(TOOLS.some(tool=>tool.name.toLowerCase()===appName.toLowerCase())){message.textContent='An app with that name already exists.';return}const next=Array.isArray(safeRead(customAppKey,[]))?safeRead(customAppKey,[]):[];if(next.length>=30){message.textContent='You can save up to 30 website apps.';return}const entry={name:appName,url:new URL(appUrl).href,icon:icon.value};next.push(entry);safeWrite(customAppKey,next);const tool={name:entry.name,url:entry.url,icon:entry.icon,description:'A website you added to your Marine OS app list.',community:true,customApp:true};TOOLS.push(tool);name.value='';url.value='';message.textContent='Added to Explore and Start.';renderAppStore();renderCommunityApps();try{if(typeof window.marineStartRender==='function')window.marineStartRender()}catch(_){}toast('App added',entry.name+' is ready in Start search.','fa-globe')});shell.append(heading,note,form);host.append(shell);const apps=TOOLS.filter(tool=>tool.customApp);if(!apps.length){const empty=document.createElement('p');empty.className='mqp-muted';empty.style.gridColumn='1/-1';empty.textContent='Your web apps will appear here.';host.append(empty);return}apps.forEach(tool=>{const row=document.createElement('div');row.className='market-saved';const entry=appRecord(tool);const manage=document.createElement('button');manage.type='button';manage.textContent='Manage';manage.className='mqp-btn';manage.onclick=()=>showDetails(entry);row.append(createAppCard(entry),manage);host.append(row)})}
   if(typeof window.renderStore==='function')window.renderStore=renderAppStore;
-  byId('storeSearch')?.addEventListener('input',renderAppStore);
+  byId('storeSearch')?.addEventListener('input',()=>{renderAppStore();byId('storeSystemApps').parentElement.scrollTop=0});
   document.querySelectorAll('.store-tab-btn').forEach(button=>button.addEventListener('click',()=>setTimeout(()=>{if((button.textContent||'').toLowerCase().includes('web apps'))renderCommunityApps()},0)));
   renderAppStore();renderCommunityApps();
 

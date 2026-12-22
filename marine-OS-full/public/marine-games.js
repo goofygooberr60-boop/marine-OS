@@ -371,6 +371,12 @@
     return name;
   }
 
+  // Store tiles can open known catalog games without loading the full grid.
+  window.marinePlayCatalogEntry = (name, path) => {
+    if (!validPath(path) || !/^(?:gn-math\/\d+(?:-fix\d*)?\.html|seraph\/games\/[\w/-]+\/index\.html)$/.test(path)) return;
+    openGame({ name, url: GAME_ROOT + path });
+  };
+
   function openGame(game) {
     if (!game || !game.url) return;
     const target = new URL(game.url);
@@ -406,7 +412,8 @@
     else frame.src = target.href;
   }
 
-  const excludedIds = new Set([205,294,312,544,659,720,871]);
+  // The upstream 183 page is a retirement notice with no game.
+  const excludedIds = new Set([183,205,294,312,544,659,720,871]);
   const excludedTitle = /\b(?:gambl\w*|black\s?jack|casino|poker|roulette|sportsbook|betting|slot machine|plinko)\b/i;
   function normalizeGn(row) {
     if (row && (excludedIds.has(Number(row.id)) || excludedTitle.test(row.name))) return null;
@@ -576,7 +583,7 @@
   window.addEventListener('resize', refreshFullscreen);
   window.addEventListener('focus', refreshFullscreen);
   observeActiveWindow();
-  const socialHosts = new Set(['youtube.com','www.youtube.com','youtu.be','www.tiktok.com','tiktok.com','vm.tiktok.com','www.instagram.com','instagram.com']);
+  const socialHosts = new Set(['www.facebook.com','www.reddit.com','youtube.com','www.youtube.com','youtu.be','www.tiktok.com','tiktok.com','vm.tiktok.com','www.instagram.com','instagram.com']);
   window.marineOpenSocialApp = async function(name, url) {
     let target;
     try { target = new URL(url); } catch (_) { throw new Error('Invalid app address'); }

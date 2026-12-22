@@ -6,6 +6,7 @@
 <head><link rel="preconnect" href="https://cdnjs.cloudflare.com">
 <!-- Regular Meta Info -->
 <title>Marine OS — Web desktop</title>
+<link rel="icon" type="image/svg+xml" href="/marine-wave.svg">
 <meta name="description" content="A browser desktop for your apps, games, and everyday browsing.">
 <meta name="keywords" content="web desktop, browser apps, games, Marine OS">
 
@@ -288,7 +289,7 @@ dialog.modal::backdrop{background:rgba(3,14,20,.84);backdrop-filter:blur(8px)}
   radial-gradient(ellipse at 78% 18%,rgba(88,157,144,.13),transparent 38%)}
 }
 </style></head>
-<body class="h-screen w-screen overflow-hidden text-white" style="font-family: var(--font-body); background-image: url('https://files.cdn-files-a.com/uploads/12421333/2000_gi-6abdd63847b35.jpg?format=avif'); background-size: cover; background-position: center; background-repeat: no-repeat;">
+<body class="h-screen w-screen overflow-hidden text-white" style="font-family: var(--font-body); background-image: url('/marine-reef.svg'); background-size: cover; background-position: center; background-repeat: no-repeat;">
     
     <!-- Lock Screen -->
     <div id="lockScreen" class="!fixed !inset-0 !z-[99999] !flex !flex-col !items-center !justify-center !bg-black !overflow-hidden !transition-opacity !duration-500">
@@ -297,6 +298,7 @@ dialog.modal::backdrop{background:rgba(3,14,20,.84);backdrop-filter:blur(8px)}
         <!-- Dark overlay to ensure text is readable -->
         <div id="lockScreenOverlay" class="!absolute !inset-0 !bg-black/10 !transition-all !duration-500 !ease-out"></div>
         
+        <div class="reef-lock-brand"><img src="/marine-wave.svg" width="35" height="35" alt="">Marine OS</div>
         <!-- Top area (Time/Date) -->
         <div id="lockStateDefault" class="!relative !z-10 !flex !flex-col !items-center !transition-all !duration-500 !transform !mt-[-10vh]">
             <h1 id="lockTime" class="!text-[6rem] sm:!text-[8rem] !leading-none !font-semibold !text-white !shadow-sm !mb-2" style="font-family: 'Segoe UI', system-ui, sans-serif;"></h1>
@@ -328,7 +330,7 @@ dialog.modal::backdrop{background:rgba(3,14,20,.84);backdrop-filter:blur(8px)}
             <!-- System -->
             <div class="!relative">
                 <span class="!flex !items-center !gap-2 !text-blue-400 !cursor-pointer !px-2 !py-0.5 !rounded hover:!bg-white/20 !transition-colors" role="button" tabindex="0" aria-expanded="false" aria-controls="topMenu-sys" data-menu-toggle="sys" aria-label="System">
-                    <i class="fa-solid fa-anchor"></i>
+                    <img class="marine-mark" alt="" src="/marine-wave.svg" width="24" height="24">
                 </span>
                 <div id="topMenu-sys" data-menu-panel hidden class="!absolute !top-full !left-0 !mt-1 !w-48 !bg-[#1e1e24]/95 !backdrop-blur-xl !border !border-white/10 !rounded-lg !shadow-2xl !py-1 !text-slate-300 !z-[9999]">
                     <button class="!w-full !text-left !px-4 !py-1.5 hover:!bg-blue-600 hover:!text-white !transition-colors" data-menu-window="settingsWindow" data-window-title="Settings">About Marine OS</button>
@@ -464,7 +466,7 @@ dialog.modal::backdrop{background:rgba(3,14,20,.84);backdrop-filter:blur(8px)}
                     <h3 class="text-base font-bold text-white group-hover:text-blue-400 transition-colors">Roblox</h3>
                     <p class="mt-1 text-[11px] leading-snug text-slate-400">Opens in an embedded app window. Cloud-streamed, so it may not work on every network. Never type your main Roblox password into a third-party site.</p>
                     <div class="mt-auto pt-4">
-                        <button class="launch-btn w-full rounded-lg bg-blue-600/20 border border-blue-500/30 py-2 px-4 text-xs font-bold text-blue-400 transition-all group-hover:bg-blue-600 group-hover:text-white group-hover:border-blue-600 shadow-md cursor-pointer text-center uppercase tracking-wider" data-title="Roblox" data-url="https://countrynewsela.opik.net/apps/a/19900/b.html" data-proxy="1">Open App</button>
+                        <button class="launch-btn w-full rounded-lg bg-blue-600/20 border border-blue-500/30 py-2 px-4 text-xs font-bold text-blue-400 transition-all group-hover:bg-blue-600 group-hover:text-white group-hover:border-blue-600 shadow-md cursor-pointer text-center uppercase tracking-wider" data-title="Roblox" data-url="https://www.roblox.com/">Open App</button>
                     </div>
                 </div>
             </article>
@@ -1169,7 +1171,7 @@ dialog.modal::backdrop{background:rgba(3,14,20,.84);backdrop-filter:blur(8px)}
 </div>
 
 <!-- App Store Window -->
-<div id="storeWindow" class="os-window absolute top-[10%] left-[25%] w-[850px] max-w-[95vw] h-[650px] max-h-[80vh] bg-[#0f172a]/95 backdrop-blur-xl rounded-xl border border-white/10 shadow-2xl flex flex-col overflow-hidden hidden z-30">
+<div id="storeWindow" class="os-window absolute bg-[#0f172a]/95 backdrop-blur-xl rounded-xl border border-white/10 shadow-2xl flex flex-col overflow-hidden hidden z-30">
     <div class="h-11 bg-[#18181b] flex items-center justify-between px-4 select-none cursor-move shrink-0 window-header border-b border-white/5">
         <div class="flex items-center gap-2.5">
             <i class="fa-solid fa-store text-pink-400 text-lg"></i>
@@ -1182,13 +1184,13 @@ dialog.modal::backdrop{background:rgba(3,14,20,.84);backdrop-filter:blur(8px)}
         </div>
     </div>
     
-    <div class="flex-1 overflow-y-auto custom-scrollbar p-6 bg-[#0f172a]">
-        <div class="flex gap-4 mb-6">
-            <button class="store-tab-btn px-4 py-2 bg-white/10 text-white rounded-lg font-bold text-sm transition-colors active" onclick="switchStoreTab('system')">System Apps (30+)</button>
-            <button class="store-tab-btn px-4 py-2 bg-transparent text-slate-400 hover:text-white rounded-lg font-bold text-sm transition-colors" onclick="switchStoreTab('community')">Web Apps</button>
+    <div class="market-scroll flex-1 overflow-y-auto custom-scrollbar">
+        <div class="market-nav">
+            <button class="store-tab-btn px-4 py-2 bg-white/10 text-white rounded-lg font-bold text-sm transition-colors active" onclick="switchStoreTab('system')">Explore</button>
+            <button class="store-tab-btn px-4 py-2 bg-transparent text-slate-400 hover:text-white rounded-lg font-bold text-sm transition-colors" onclick="switchStoreTab('community')">My web apps</button>
             <div class="ml-auto relative">
                 <i class="fa-solid fa-magnifying-glass absolute left-3 top-2.5 text-slate-400 text-sm"></i>
-                <input type="text" id="storeSearch" class="bg-black/50 border border-white/10 rounded-lg pl-9 pr-4 py-2 text-white text-sm focus:outline-none focus:border-pink-500 transition-colors w-64" placeholder="Search apps...">
+                <input id="storeSearch" class="bg-black/50 border border-white/10 rounded-lg pl-9 pr-4 py-2 text-white text-sm focus:outline-none focus:border-pink-500 transition-colors w-64" aria-label="Search apps" type="search" placeholder="Search apps">
             </div>
         </div>
 
@@ -1293,8 +1295,8 @@ dialog.modal::backdrop{background:rgba(3,14,20,.84);backdrop-filter:blur(8px)}
         
         <!-- Start Button -->
         <div class="relative group flex flex-col items-center justify-center h-full px-1">
-            <button class="w-[46px] h-[46px] rounded-xl hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer" onclick="toggleStartMenu()">
-                <i class="fa-solid fa-anchor text-blue-400 text-2xl drop-shadow-md"></i>
+            <button class="w-[46px] h-[46px] rounded-xl hover:bg-white/10 flex items-center justify-center transition-colors cursor-pointer" aria-label="Start" onclick="toggleStartMenu()">
+                <img class="marine-mark" alt="" src="/marine-wave.svg" width="38" height="38">
             </button>
         </div>
 
@@ -1432,10 +1434,10 @@ const APPS=[
  {id:'codeWindow',name:'Code Studio',icon:'fa-solid fa-code',bg:'from-blue-400 to-blue-600',desk:1},
  {id:'storeWindow',name:'App Store',icon:'fa-solid fa-store',bg:'from-pink-400 to-pink-600',desk:1},
  {id:'chatWindow',name:'Global Chat',icon:'fa-solid fa-comments',bg:'from-emerald-400 to-emerald-600',desk:1},
- {id:'browserWindow',name:'Browser',icon:'fa-regular fa-compass',bg:'from-indigo-400 to-indigo-600'},
+ {id:'browserWindow',name:'Browser',icon:'fa-regular fa-compass',bg:'from-indigo-400 to-indigo-600',desk:1},
  {id:'aiWindow',name:'AI Chat',icon:'fa-solid fa-wand-magic-sparkles',bg:'from-green-400 to-green-600'},
  {id:'gamesWindow',name:'Embed Catalog',icon:'fa-solid fa-robot',bg:'from-purple-400 to-purple-600'},
- {id:'gamingWindow',name:'Games Center',icon:'fa-solid fa-gamepad',bg:'from-yellow-400 to-orange-500'},
+ {id:'gamingWindow',name:'Games Center',icon:'fa-solid fa-gamepad',bg:'from-yellow-400 to-orange-500',desk:1},
  {id:'settingsWindow',name:'Settings',icon:'fa-solid fa-gear',bg:'from-slate-600 to-slate-800'}];
 const TOOLS=[
  {name:'Calculator',icon:'fa-solid fa-calculator',html:'<body style="margin:0;background:#111;color:#fff;font:20px Inter,sans-serif;padding:14px"><input id=d readonly style="width:100%;box-sizing:border-box;font-size:30px;text-align:right;background:#000;color:#fff;border:0;padding:14px;border-radius:10px"><div id=k style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px;margin-top:10px"></div><script>const d=document.getElementById("d");"C ( ) / 7 8 9 * 4 5 6 - 1 2 3 + 0 . ⌫ =".split(" ").forEach(c=>{const b=document.createElement("button");b.textContent=c;b.style.cssText="padding:16px;font-size:20px;border:0;border-radius:10px;background:#2a2b38;color:#fff;cursor:pointer";b.onclick=()=>{if(c=="C")d.value="";else if(c=="⌫")d.value=d.value.slice(0,-1);else if(c=="="){try{if(/^[\\d+\\-*/().\\s]+$/.test(d.value))d.value=Function("return "+d.value)()}catch(e){d.value="Error"}}else d.value+=c};document.getElementById("k").append(b)})<\/script></body>'},
@@ -1443,10 +1445,17 @@ const TOOLS=[
  {name:'Stopwatch',icon:'fa-solid fa-stopwatch',html:'<body style="margin:0;height:100vh;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:18px;background:#111;color:#fff;font-family:Orbitron,Inter,sans-serif"><div id=t style="font-size:54px">0.00</div><div><button id=s>Start</button> <button id=r>Reset</button></div><style>button{padding:10px 22px;border:0;border-radius:10px;background:#f97316;color:#fff;font-size:16px;cursor:pointer}</style><script>let a=0,n=0,i;const t=document.getElementById("t");s.onclick=()=>{if(i){clearInterval(i);i=0;a+=Date.now()-n;s.textContent="Start"}else{n=Date.now();s.textContent="Stop";i=setInterval(()=>t.textContent=((a+Date.now()-n)/1000).toFixed(2),30)}};r.onclick=()=>{clearInterval(i);i=0;a=0;t.textContent="0.00";s.textContent="Start"}<\/script></body>'},
  {name:'Paint',icon:'fa-solid fa-paintbrush',html:'<body style="margin:0;background:#16161c;color:#fff;font-family:Inter,sans-serif"><div style="padding:8px;display:flex;gap:8px;align-items:center"><input type=color id=c value="#f97316"><input type=range id=s min=1 max=40 value=6><button id=e>Eraser</button><button id=x>Clear</button></div><canvas id=v style="background:#fff;display:block;touch-action:none"></canvas><script>const v=document.getElementById("v"),g=v.getContext("2d");v.width=innerWidth;v.height=innerHeight-52;let d=0,er=0;g.lineCap="round";v.onpointerdown=q=>{d=1;g.beginPath();g.moveTo(q.offsetX,q.offsetY)};v.onpointermove=q=>{if(!d)return;g.strokeStyle=er?"#fff":c.value;g.lineWidth=s.value;g.lineTo(q.offsetX,q.offsetY);g.stroke()};onpointerup=()=>d=0;x.onclick=()=>g.clearRect(0,0,v.width,v.height);e.onclick=()=>{er=!er;e.style.opacity=er?.5:1}<\/script></body>'},
  {name:'To-Do',icon:'fa-solid fa-list-check',html:'<body style="margin:0;padding:16px;background:#16161c;color:#e2e8f0;font:15px Inter,sans-serif"><form id=f style="display:flex;gap:8px"><input id=i placeholder="Add a task" style="flex:1;padding:10px;border-radius:8px;border:1px solid #333;background:#0d0d12;color:#fff"><button style="padding:10px 16px;border:0;border-radius:8px;background:#f97316;color:#fff">Add</button></form><ul id=l style="list-style:none;padding:0"></ul><p style="font-size:12px;color:#64748b">Click a task to complete it. Right-click to delete.</p><script>let t=[];try{t=JSON.parse(localStorage.getItem("marine.todo")||"[]")}catch(e){}const s=()=>{try{localStorage.setItem("marine.todo",JSON.stringify(t))}catch(e){}},r=()=>{l.innerHTML="";t.forEach((o,k)=>{const li=document.createElement("li");li.style.cssText="padding:10px;border-bottom:1px solid #222;cursor:pointer;"+(o.d?"text-decoration:line-through;opacity:.5":"");li.textContent=o.t;li.onclick=()=>{o.d=!o.d;s();r()};li.oncontextmenu=q=>{q.preventDefault();t.splice(k,1);s();r()};l.append(li)})};f.onsubmit=q=>{q.preventDefault();if(i.value.trim()){t.push({t:i.value.trim(),d:0});i.value="";s();r()}};r()<\/script></body>'}];
-const catalog=()=>$$('.launch-btn').map(b=>({name:b.dataset.title,url:b.dataset.url,icon:'fa-solid fa-gamepad',image:b.closest('article')?.querySelector('img')?.src||(b.dataset.title==='Roblox'?'https://www.roblox.com/favicon.ico':''),proxy:b.dataset.proxy}));
-const allItems=()=>[...APPS.map(a=>({name:a.name,icon:a.icon,run:()=>openWindow(a.id,a.name)})),
- ...TOOLS.map(t=>({name:t.name,icon:t.icon,image:t.image||'',url:t.url||'',proxy:!!t.proxy,run:()=>t.proxy&&window.marineOpenTool?window.marineOpenTool(t):openGeneric(t.name,t.icon,t.url||null,t.html||null)})),
- ...catalog().map(g=>({name:g.name,icon:g.icon,image:g.image,run:()=>launchGame(g.name,g.url,g.proxy)}))];
+const catalog=()=>$$('.launch-btn').map(b=>({name:b.dataset.title,url:b.dataset.url,icon:'fa-solid fa-gamepad',image:window.marineArt?.[b.dataset.title]||b.closest('article')?.querySelector('img')?.src||'',proxy:b.dataset.proxy}));
+const storeGamePaths={"bendy and the ink machine":"gn-math/215-fix2.html","cuphead":"gn-math/465-fix2.html","peak":"gn-math/847.html","clustertruck":"gn-math/848.html","inscryption":"gn-math/857.html","lethal company":"gn-math/865.html","among us":"seraph/games/amongus/index.html"};
+window.marineLaunchTile=game=>{
+ const entry=storeGamePaths[game.name.toLowerCase()];
+ if(game.name==='Roblox'){window.open('https://www.roblox.com/','_blank','noopener,noreferrer');return}
+ if(entry&&window.marinePlayCatalogEntry)return window.marinePlayCatalogEntry(game.name,entry);
+ launchGame(game.name,game.url,game.proxy);
+};
+const allItems=()=>[...APPS.map(a=>({name:a.name,icon:a.icon,image:a.image||'',run:()=>openWindow(a.id,a.name)})),
+ ...TOOLS.map(t=>({name:t.name,icon:t.icon,image:t.image||'',url:t.url||'',proxy:!!t.proxy,run:()=>window.marineOpenTool?window.marineOpenTool(t):openGeneric(t.name,t.icon,t.url||null,t.html||null)})),
+ ...catalog().map(g=>({name:g.name,icon:g.icon,image:g.image,run:()=>window.marineLaunchTile(g)}))];
 
 /* ---- windows ---- */
 let zTop=100,active=null;const minimized=new Set();
@@ -1503,16 +1512,17 @@ async function launchGame(title,url,proxy){
   message.textContent='This app could not load. Check your connection and try again.';
  }
 }
-$$('.launch-btn').forEach(b=>b.addEventListener('click',()=>launchGame(b.dataset.title,b.dataset.url,b.dataset.proxy)));
+$('.launch-btn').forEach(b=>b.addEventListener('click',()=>window.marineLaunchTile({name:b.dataset.title,url:b.dataset.url,proxy:b.dataset.proxy})));
 $('closeModalBtn').onclick=()=>{clearTimeout(gameLoadTimer);gameLoadId++;gm.close();gf.src='about:blank'};
 $('refreshIframeBtn').onclick=()=>{const s=gf.src;gf.src='about:blank';setTimeout(()=>gf.src=s,50)};
 $('fullscreenBtn').onclick=()=>{const w=$('iframeWrapper');document.fullscreenElement?document.exitFullscreen():w.requestFullscreen&&w.requestFullscreen()};
 
 /* ---- desktop icons ---- */
 const di=$('desktop-icons');
-APPS.filter(a=>a.desk).forEach(a=>{const d=document.createElement('div');d.className='desk-icon';
+['browserWindow','gamingWindow','storeWindow','chatWindow','codeWindow'].map(id=>APPS.find(a=>a.id===id)).forEach(a=>{const d=document.createElement('div');d.className='desk-icon';d.tabIndex=0;d.setAttribute('role','button');d.setAttribute('aria-label',a.name);d.dataset.marineAppId=a.id;
  d.innerHTML=`<div class="ico bg-gradient-to-b ${a.bg}"><i class="${a.icon}"></i></div><span>${a.name}</span>`;
  const run=()=>openWindow(a.id,a.name);
+ d.addEventListener('keydown',event=>{if(event.key==='Enter'||event.key===' '){event.preventDefault();run()}});
  let deskClickTimer=0;
  d.onclick=e=>{e.stopPropagation();$$('.desk-icon').forEach(x=>x.classList.remove('sel'));d.classList.add('sel');if(matchMedia('(pointer:coarse)').matches)run();else if(store.get('prefSettings',{}).singleClickOpen){clearTimeout(deskClickTimer);deskClickTimer=setTimeout(run,180)}};
  d.ondblclick=e=>{clearTimeout(deskClickTimer);if(!store.get('prefSettings',{}).singleClickOpen)run()};di.append(d)});
@@ -1521,7 +1531,8 @@ $('desktop').addEventListener('click',()=>$$('.desk-icon').forEach(x=>x.classLis
 /* ---- start menu + search ---- */
 const sm=$('startMenu');let smOpen=false;
 function item(i){const b=document.createElement('button');b.className='flex flex-col items-center gap-2 p-2 rounded-xl hover:bg-white/10 transition-colors text-xs text-slate-200 cursor-pointer';
- b.innerHTML=`<div class="w-11 h-11 rounded-xl bg-white/10 flex items-center justify-center text-xl text-blue-300"><i class="${i.icon}"></i></div><span class="text-center leading-tight">${i.name}</span>`;b.onclick=i.run;return b}
+ const icon=document.createElement(i.image?'img':'i');icon.className=i.image?'marine-start-icon':i.icon;
+ if(i.image){icon.src=i.image;icon.alt=''}const label=document.createElement('span');label.textContent=i.name;b.append(icon,label);b.onclick=i.run;return b}
 function renderPinned(){const g=$('startPinnedGrid');g.innerHTML='';allItems().slice(0,18).forEach(i=>g.append(item(i)))}
 function showStart(){renderPinned();smOpen=true;sm.classList.remove('hidden');requestAnimationFrame(()=>sm.classList.remove('translate-y-4','opacity-0'))}
 function hideStart(){if(!smOpen)return;smOpen=false;sm.classList.add('translate-y-4','opacity-0');setTimeout(()=>{if(!smOpen)sm.classList.add('hidden')},250)}
@@ -1630,7 +1641,8 @@ const net=()=>{$('wifiIcon').className='fa-solid '+(navigator.onLine?'fa-wifi':'
 function setWallpaper(url){document.body.style.backgroundImage=`url('${url}')`;$('lockScreenBg').style.backgroundImage=`url('${url}')`;
  $$('.wallpaper-card').forEach(c=>c.classList.toggle('selected',c.dataset.url===url));store.set('wall',url)}
 $$('.wallpaper-card').forEach(c=>c.onclick=()=>setWallpaper(c.dataset.url));
-const w0=store.get('wall',null);if(w0)setWallpaper(w0);else{const m=document.body.style.backgroundImage.match(/url\(["']?(.*?)["']?\)/);if(m)setWallpaper(m[1])}
+const oldOcean='https://files.cdn-files-a.com/uploads/12421333/2000_gi-6abdd63847b35.jpg?format=avif';
+const w0=store.get('wall',null)===oldOcean?'/marine-reef.svg':store.get('wall',null);if(w0)setWallpaper(w0);else{const m=document.body.style.backgroundImage.match(/url\(["']?(.*?)["']?\)/);if(m)setWallpaper(m[1])}
 $$('.settings-tab-btn').forEach(b=>b.onclick=()=>{$$('.settings-tab-btn').forEach(x=>x.classList.remove('active','bg-white/10'));b.classList.add('active','bg-white/10');
  $$('.settings-tab').forEach(t=>{t.classList.add('hidden');t.classList.remove('block')});const t=$(b.dataset.target);t.classList.remove('hidden');t.classList.add('block')});
 [['toggleReduceMotion','reduce-motion'],['toggleReduceTransparency','reduce-transparency']].forEach(([id,cls])=>{const t=$(id);t.checked=store.get(cls,false);document.body.classList.toggle(cls,t.checked);
@@ -1648,17 +1660,13 @@ document.addEventListener('keydown',e=>{if(['Control','Alt','Shift','Meta'].incl
  if(e.key==='Escape'){hideStart();hideContextMenu()}});
 
 /* ---- App Store ---- */
-function switchStoreTab(t){$('storeSystemApps').classList.toggle('hidden',t!=='system');$('storeCommunityApps').classList.toggle('hidden',t==='system');
- $$('.store-tab-btn').forEach((b,i)=>{const on=(i===0)===(t==='system');b.classList.toggle('active',on);b.classList.toggle('bg-white/10',on);b.classList.toggle('bg-transparent',!on)})}
-function renderStore(){const q=$('storeSearch').value.toLowerCase(),g=$('storeSystemApps');g.innerHTML='';
- const list=[...TOOLS.map(t=>({name:t.name,icon:t.icon,run:()=>openGeneric(t.name,t.icon,null,t.html)})),...catalog().map(c=>({name:c.name,icon:c.icon,run:()=>launchGame(c.name,c.url,c.proxy)}))].filter(i=>i.name.toLowerCase().includes(q));
- list.forEach(i=>{const b=document.createElement('button');b.className='flex flex-col items-center gap-3 p-4 rounded-xl bg-white/5 border border-white/10 hover:bg-white/10 hover:border-pink-500/50 hover:-translate-y-1 transition-all cursor-pointer';
-  b.innerHTML=`<div class="w-14 h-14 rounded-2xl bg-gradient-to-b from-pink-400 to-pink-600 flex items-center justify-center text-2xl text-white shadow-lg"><i class="${i.icon}"></i></div><span class="text-xs font-semibold text-slate-200 text-center">${i.name}</span>`;b.onclick=i.run;g.append(b)});
- if(!list.length)g.innerHTML='<p class="col-span-full text-center text-slate-400 py-10">No apps found.</p>'}
-$('storeSearch').addEventListener('input',renderStore);renderStore();
-$$('.store-tab-btn')[0].textContent='System Apps ('+(TOOLS.length+catalog().length)+')';
-$('storeCommunityApps').innerHTML='<div class="col-span-full text-center py-10 text-slate-400"><i class="fa-solid fa-cloud text-4xl mb-3 text-slate-500"></i><p>Community Cloud is coming soon.</p></div>';
-
+function switchStoreTab(t){
+ $('storeSearch').parentElement.hidden=t!=='system';
+ $('storeSystemApps').parentElement.scrollTop=0;
+ $('storeSystemApps').classList.toggle('hidden',t!=='system');$('storeCommunityApps').classList.toggle('hidden',t==='system');
+ $$('.store-tab-btn').forEach((b,i)=>{const on=(i===0)===(t==='system');b.setAttribute('aria-pressed',String(on));b.classList.toggle('active',on);b.classList.toggle('bg-white/10',on);b.classList.toggle('bg-transparent',!on)})}
+// The deferred marketplace builds the grid once its icons and custom apps are ready.
+function renderStore(){}
 /* ---- Global Chat (same-browser, synced across tabs) ---- */
 const cmsgs=$('chatMessages'),bc='BroadcastChannel' in window?new BroadcastChannel('marine-chat'):null;
 let hist=store.get('chat',[{n:'Marine OS',t:'Welcome aboard! ⚓ Messages sync between tabs in this browser.'}]);
@@ -1775,7 +1783,7 @@ applyTheme(store.get('theme','marine'));
 
 /* ---- Cloaking: tab name + icon, about:blank / blob ---- */
 const FAV=(c,l)=>'data:image/svg+xml,'+encodeURIComponent(`<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 32 32"><rect width="32" height="32" rx="7" fill="${c}"/><text x="16" y="23" font-size="20" font-weight="700" font-family="Arial" text-anchor="middle" fill="#fff">${l}</text></svg>`);
-const DEF={t:document.title||'Marine OS',i:FAV('#2563eb','M')};
+const DEF={t:document.title||'Marine OS',i:'/marine-wave.svg'};
 const CP=[{n:'Marine OS',...DEF,t:DEF.t},{n:'Google Classroom',t:'Classes',i:FAV('#0f9d58','C')},{n:'Google Docs',t:'Untitled document - Google Docs',i:FAV('#4285f4','D')},
  {n:'Google Drive',t:'My Drive - Google Drive',i:FAV('#f59e0b','D')},{n:'Google',t:'Google',i:FAV('#4285f4','G')},{n:'Canvas',t:'Dashboard',i:FAV('#e72429','C')},{n:'Wikipedia',t:'Wikipedia',i:FAV('#6b7280','W')}];
 let cloak=store.get('cloak',null);
@@ -2135,7 +2143,7 @@ rangePref('personalization','Desktop','desktopIconSize','Desktop icon size','Res
 togglePref('personalization','Desktop','desktopIconLabels','Show desktop icon labels','Show app names under desktop icons.',true);
 selectPref('personalization','Desktop','desktopLayout','Desktop icon layout','Arrange shortcuts in a column, row, or grid.','column',opts([['column','Column'],['row','Row'],['grid','Grid']]));
 rangePref('personalization','Desktop','desktopSpacing','Desktop icon spacing','Set the gap between desktop shortcuts.','24',6,48,2,'px');
-togglePref('personalization','Desktop','singleClickOpen','Open desktop apps with one click','Single click opens an app; double click remains available when off.',false);
+togglePref('personalization','Desktop','singleClickOpen','Open desktop apps with one click','Single click opens an app; double click remains available when off.',true);
 selectPref('personalization','Dock','dockPosition','Dock position','Place the app dock at the bottom or a screen edge.','bottom',opts([['bottom','Bottom'],['left','Left'],['right','Right']]));
 rangePref('personalization','Dock','dockIconSize','Dock icon size','Resize icons in the app dock.','46',34,60,2,'px');
 rangePref('personalization','Dock','dockOpacity','Dock opacity','Set the dock transparency.','90',35,100,5,'%');
@@ -2219,6 +2227,7 @@ if(savedMarinePrefs.designVersion!==2){
  marinePrefs.designVersion=2;
 }
 if(savedMarinePrefs.themePreset===undefined)marinePrefs.themePreset=store.get('theme','marine');
+if(marinePrefs.wallpaperUrl===oldOcean)marinePrefs.wallpaperUrl='/marine-reef.svg';
 if(savedMarinePrefs.wallpaperUrl===undefined)marinePrefs.wallpaperUrl=store.get('wall','')||'';
 if(savedMarinePrefs.searchEngine===undefined)marinePrefs.searchEngine=typeof bEng!=='undefined'?bEng:'bing';
 if(savedMarinePrefs.showBookmarks===undefined)marinePrefs.showBookmarks=typeof bBar!=='undefined'?bBar:true;
@@ -2634,9 +2643,9 @@ body.prefs-wallpaper-abyss #lockScreenBg,body.prefs-wallpaper-kelp #lockScreenBg
  const itemForKey=k=>items().find(i=>keyFor(i)===k);
  const appById=id=>APPS.find(a=>a.id===id);
  const loadList=(name,fallback)=>{const v=store.get(name,null);return Array.isArray(v)?v:fallback.slice()};
- const defaultDock=APPS.filter(a=>['codeWindow','storeWindow','chatWindow','browserWindow','aiWindow','settingsWindow'].includes(a.id)).map(a=>'app:'+a.id);
+ const defaultDock=APPS.filter(a=>['codeWindow','storeWindow','chatWindow','browserWindow','gamingWindow','aiWindow','settingsWindow'].includes(a.id)).map(a=>'app:'+a.id);
  let taskbarPins=loadList('taskbarPins',defaultDock);
- let startPins=loadList('startPins',items().slice(0,18).map(keyFor));
+ let startPins=loadList('startPins',['app:browserWindow','app:storeWindow','app:gamingWindow','tool:YouTube','tool:TikTok','tool:Instagram','tool:Facebook','tool:Reddit','tool:Spotify','game:Roblox','app:chatWindow','app:settingsWindow']);
  let recentItems=loadList('marineRecent',[]);
  const savePins=()=>store.set('taskbarPins',taskbarPins);
  const saveStartPins=()=>store.set('startPins',startPins);
@@ -2746,7 +2755,7 @@ body.prefs-wallpaper-abyss #lockScreenBg,body.prefs-wallpaper-kelp #lockScreenBg
   };
   const renderAllApps=()=>{
    const grid=$('marineStartAllGrid');grid.replaceChildren();
-   const groups=[['Marine apps',APPS.map(a=>({name:a.name,icon:a.icon,run:()=>openWindow(a.id,a.name)}))],['Utilities',TOOLS.map(t=>({name:t.name,icon:t.icon,image:t.image||'',run:()=>window.marineOpenTool?window.marineOpenTool(t):openGeneric(t.name,t.icon,t.url||null,t.html)}))],['Games',catalog().map(g=>({name:g.name,icon:g.icon,run:()=>launchGame(g.name,g.url,g.proxy)}))]];
+   const groups=[['Marine apps',APPS.map(a=>({name:a.name,icon:a.icon,image:a.image||'',run:()=>openWindow(a.id,a.name)}))],['Apps',TOOLS.filter(t=>t.socialApp||t.customApp).map(t=>({name:t.name,icon:t.icon,image:t.image||'',run:()=>window.marineOpenTool?window.marineOpenTool(t):openGeneric(t.name,t.icon,t.url||null,t.html)}))],['Games',catalog().map(g=>({name:g.name,icon:g.icon,image:g.image,run:()=>window.marineLaunchTile(g)}))]];
    groups.forEach(pair=>{
     if(!pair[1].length)return;
     const section=document.createElement('section');section.className='marine-app-section';
@@ -3809,9 +3818,11 @@ body.prefs-wallpaper-abyss #lockScreenBg,body.prefs-wallpaper-kelp #lockScreenBg
  if(typeof applyMarinePrefs==='function')applyMarinePrefs();
 })();
 </script>
-<script defer src="/marine-enhancements.js?v=20261217-covers"></script>
-<script defer src="/marine-suite.js"></script>
-<script defer src="/marine-games.js?v=20261217-desktop3"></script>
+<script defer src="/marine-icons.js?v=reef1"></script>
+<script defer src="/marine-enhancements.js?v=reef1"></script>
+<script defer src="/marine-suite.js?v=reef1"></script>
+<script defer src="/marine-games.js?v=reef1"></script>
+<script defer src="/marine-desktop.js?v=reef1"></script>
 <style id="marine-clock-browser-fit">
 /* Keep clock digits and top-bar layout from shifting as time changes. */
 #osClock:not([hidden]){display:inline-block;box-sizing:content-box;flex:0 0 auto;width:9ch;min-width:9ch;white-space:nowrap;text-align:right;font-variant-numeric:tabular-nums;font-feature-settings:"tnum"}
@@ -3827,5 +3838,6 @@ body.prefs-wallpaper-abyss #lockScreenBg,body.prefs-wallpaper-kelp #lockScreenBg
  #browserWindow:not(.maximized):not(.marine-snapped){width:calc(100vw - 20px);height:calc(100vh - 120px);max-width:calc(100vw - 20px);max-height:calc(100vh - 100px);left:10px;top:8%}
 }
 </style>
+<link rel="stylesheet" href="/marine-desktop.css?v=reef1">
 </body>
 </html>
